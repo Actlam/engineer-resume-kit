@@ -1,0 +1,23 @@
+# Dependencies & build artifacts
+node_modules/
+dist/
+*.log
+.DS_Store
+
+# Personal input materials (keep only .gitkeep and README.md)
+inputs/*
+!inputs/.gitkeep
+!inputs/README.md
+
+# Personal profile data & ID photos (keep example YAMLs and .gitkeep)
+data/profile.yaml
+data/profile.*.local.yaml
+data/photos/*
+!data/photos/.gitkeep
+
+# Generated resumes, CVs, and rendered inspection images
+# (To version-control your own outputs in a PRIVATE repository, see README.md)
+output/*.pdf
+output/*.docx
+output/renders/*
+!output/renders/.gitkeep

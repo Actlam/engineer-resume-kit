@@ -1,0 +1,49 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Install Japanese fonts for PDF rendering
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y fonts-noto-cjk poppler-utils
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Install Playwright Chromium
+        run: pnpm exec playwright install --with-deps chromium
+
+      - name: Typecheck
+        run: pnpm typecheck
+
+      - name: Run unit & E2E tests
+        run: pnpm test
+
+      - name: Build & verify career-change example
+        run: |
+          pnpm build --input data/profile.career-change.example.yaml --output-dir /tmp/resume-ci-cc --note "CI career-change"
+          pnpm verify --output-dir /tmp/resume-ci-cc --allow-example
+
+      - name: Build & verify experienced example
+        run: |
+          pnpm build --input data/profile.experienced.example.yaml --output-dir /tmp/resume-ci-exp --note "CI experienced"
+          pnpm verify --output-dir /tmp/resume-ci-exp --allow-example

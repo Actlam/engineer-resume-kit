@@ -1,0 +1,33 @@
+{
+  "name": "engineer-resume-kit",
+  "version": "0.1.0",
+  "private": true,
+  "description": "YAML単一ソースから履歴書・職務経歴書（PDF & Word .docx）を同時生成・自動検品するエンジニア転職向けビルドキット",
+  "type": "module",
+  "scripts": {
+    "setup:browser": "playwright install chromium",
+    "build": "tsx src/build.ts",
+    "verify": "tsx src/verify.ts",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "test:watch": "vitest"
+  },
+  "pnpm": {
+    "onlyBuiltDependencies": [
+      "esbuild"
+    ]
+  },
+  "dependencies": {
+    "docx": "^9.5.1",
+    "pdfjs-dist": "^5.4.54",
+    "playwright": "^1.57.0",
+    "yaml": "^2.8.1",
+    "zod": "^4.1.12"
+  },
+  "devDependencies": {
+    "@types/node": "^24.10.0",
+    "tsx": "^4.20.6",
+    "typescript": "^5.9.3",
+    "vitest": "^4.0.10"
+  }
+}

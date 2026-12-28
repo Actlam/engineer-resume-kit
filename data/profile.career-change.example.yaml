@@ -1,0 +1,223 @@
+# 【サンプル】未経験 → Webエンジニア転職向けプロフィール
+# すべて架空の人物・企業データです。ご自身の作成時は data/profile.yaml にコピーして編集してください。
+
+meta:
+  mode: career-change
+  updatedDate: "2026-04-01"
+
+personal:
+  fullName: "山田 太郎"
+  furigana: "やまだ たろう"
+  fileNameLabel: "山田太郎"
+  birthDate: "1997-08-15"
+  gender: "回答しない"
+  postalCode: "150-0001"
+  address: "東京都渋谷区架空町1-2-3 サンプルハイツ201"
+  addressFurigana: "とうきょうとしぶやくかくうちょう"
+  phone: "090-0000-0000"
+  email: "taro.yamada@example.com"
+  # 顔写真を載せる場合は data/photos/ に画像を置き、下記のようにパスを指定してください
+  # photoPath: "data/photos/id.jpg"
+  links:
+    - label: "GitHub"
+      url: "https://github.com/example-taro-yamada"
+    - label: "Zenn"
+      url: "https://zenn.dev/example_taro"
+
+resume:
+  education:
+    - year: 2016
+      month: 4
+      description: "架空大学 経済学部 経営学科 入学"
+    - year: 2020
+      month: 3
+      description: "架空大学 経済学部 経営学科 卒業"
+  workHistory:
+    - year: 2020
+      month: 4
+      description: "株式会社サンプル商事 入社（法人営業部に配属）"
+    - year: 2022
+      month: 10
+      description: "同社 カスタマーサクセス部へ異動"
+  currentlyEmployed: true
+  certifications:
+    - year: 2019
+      month: 9
+      name: "普通自動車第一種運転免許 取得"
+    - year: 2025
+      month: 6
+      name: "基本情報技術者試験 合格"
+    - year: 2025
+      month: 11
+      name: "AWS Certified Cloud Practitioner 取得"
+  motivation: |
+    前職ではB2B SaaSのカスタマーサクセスとして顧客の業務課題をヒアリングし、運用設計や定型集計の自動化に取り組んできました。現場の手作業をスクリプトで削減し、メンバー全員の業務時間を改善できた経験から、ソフトウェアの設計と実装で本質的な課題を解決する仕事に軸足を移したいと考えるようになりました。
+    現在は業務外でTypeScriptとPostgreSQLを用いたWebアプリケーションを個人開発し、要件整理からDB設計、自動テスト、CI構築まで一貫して実践しています。顧客視点で課題の構造を捉える力と、品質を担保しながら手を動かし切る姿勢を活かし、プロダクトの成長に貢献できるエンジニアを目指しています。
+  commuteTime: "約45分"
+  dependents: "0人"
+  spouse: "無"
+  preferences: |
+    貴社規定に従います。
+    希望職種：Webアプリケーションエンジニア（バックエンド／フルスタック）
+    希望勤務地：東京都内（リモートワーク併用可）
+
+cv:
+  headline: "未経験からWebアプリケーションエンジニアへの転職希望"
+  summary: |
+    大学卒業後、株式会社サンプル商事にて法人営業を2年半、B2B SaaSのカスタマーサクセスを3年半経験。顧客の業務フローを構造化して課題を特定し、運用設計や自動化ツール導入で継続率改善と社内工数削減を推進してきました。
+    業務改善でGoogle Apps ScriptとSQLを用いた自動化を自ら実装したことを契機にソフトウェア開発へ本格的に取り組み、現在はTypeScript・React・Node.js・PostgreSQLを用いた個人開発を実施。テスト自動化やCI設計を含めて品質を担保する開発スタイルを実践しており、顧客理解と実装力を掛け合わせてプロダクト価値を届けられるエンジニアを目指しています。
+
+  skillMatrix:
+    - category: "言語"
+      items: "TypeScript / JavaScript / SQL / HTML / CSS"
+      duration: "約1年2ヶ月"
+      proficiency: "個人開発で型安全なAPI・フロントエンドを一貫して設計・実装可能"
+    - category: "フレームワーク"
+      items: "Next.js / React / Hono / Prisma"
+      duration: "約10ヶ月"
+      proficiency: "認証・CRUD・検索・バリデーションを含むWebアプリを独力で構築可能"
+    - category: "DB / インフラ"
+      items: "PostgreSQL / Docker / Render / GitHub Actions"
+      duration: "約10ヶ月"
+      proficiency: "ER設計・マイグレーション管理・Docker開発環境・CI自動テストを構築"
+    - category: "テスト / 品質"
+      items: "Vitest / Playwright / ESLint / Zod"
+      duration: "約8ヶ月"
+      proficiency: "スキーマ検証・単体テスト・主要導線のE2EテストをPRごとに自動実行"
+    - category: "業務自動化 / AI開発"
+      items: "Google Apps Script / Claude Code / Git"
+      duration: "約1年6ヶ月"
+      proficiency: "業務自動化ツールの運用実績あり。AI支援時は設計・レビュー・検証を自ら主導"
+
+  projects:
+    - period:
+        start: "2025-07"
+        end: "現在"
+      title: "CSオンボーディング進捗管理アプリ「OnboardFlow」"
+      summary: "前職で課題だった顧客導入タスクの属人化と対応漏れを防ぐため、顧客ごとの導入工程・期限・担当者を一覧管理し、遅延アラートを自動通知するWebアプリを個人開発。"
+      decisions:
+        - "ステータス遷移の不整合を防ぐため、業務ルールをドメイン関数とZodスキーマに集約して設計"
+        - "顧客単位の進捗検索でN+1クエリが発生しないよう、PostgreSQLの複合インデックスと集約クエリを設計"
+        - "AIコーディングツールを補助に活用しつつ、データモデル設計・権限境界・テストケース設計は自ら策定し全PRをレビュー"
+      qualityAndResults:
+        - "Vitestによる単体・結合テスト42件とPlaywrightによる主要導線E2Eテストを作成し、GitHub Actionsで自動実行"
+        - "前職の同僚3名に試用してもらい、入力項目と一覧フィルタを2回改善して操作ステップを短縮"
+      scope:
+        - "要件定義"
+        - "DB設計"
+        - "API設計・実装"
+        - "UI実装"
+        - "テスト・CI構築"
+        - "デプロイ運用"
+      techStack:
+        - "TypeScript"
+        - "Next.js / React"
+        - "Hono / Prisma"
+        - "PostgreSQL"
+        - "Docker"
+        - "Vitest / Playwright"
+        - "GitHub Actions"
+      roleAndTeam: "個人開発\n全工程担当"
+      links:
+        - label: "GitHubリポジトリ"
+          url: "https://github.com/example-taro-yamada/onboard-flow"
+        - label: "デモサイト"
+          url: "https://onboard-flow.example.com"
+
+    - period:
+        start: "2024-11"
+        end: "2025-05"
+      title: "問い合わせログ自動集計・週次レポート生成ツール"
+      summary: "カスタマーサクセス部で毎週手作業で行っていた問い合わせ分類とKPI集計の属人化を解消するため、業務自動化ツールを自主開発してチームへ展開。"
+      decisions:
+        - "CSV形式の揺れによるエラーを防ぐため、取り込み時に入力検証とエラー行のハイライト表示を実装"
+        - "非エンジニアのメンバーでも保守できるよう、分類ルールをコードから分離して設定シートで管理する構造に変更"
+      qualityAndResults:
+        - "チーム6名の週次集計工数を合計週6時間から約30分へ削減し、継続運用を定着"
+      scope:
+        - "課題整理"
+        - "設計・実装"
+        - "チーム展開・運用保守"
+      techStack:
+        - "TypeScript / GAS"
+        - "Google Sheets"
+        - "Slack Webhook"
+        - "SQL"
+      roleAndTeam: "社内業務改善\n企画〜実装を単独担当"
+      links:
+        - label: "設計メモ・構成図"
+          url: "https://zenn.dev/example_taro/articles/gas-report-automation"
+
+  experiences:
+    - company: "株式会社サンプル商事"
+      period:
+        start: "2020-04"
+        end: "現在"
+      employmentType: "正社員"
+      businessDescription: "中小企業向けクラウド業務管理SaaSの開発・販売および導入支援"
+      capital: "5,000万円"
+      employees: "120名"
+      engagements:
+        - period:
+            start: "2022-10"
+            end: "現在"
+          title: "エンタープライズ・中堅顧客向けカスタマーサクセスおよび業務改善"
+          challenge: "担当顧客約45社の導入支援において、初期設定の滞留による解約と、週次レポート作成などの定型業務による圧迫が課題だった。"
+          actions:
+            - "過去1年分の解約・滞留データをSQLとスプレッドシートで分析し、初期データ移行工程が最大の離脱要因であることを特定"
+            - "導入チェックリストと顧客向け手順書を体系化し、滞留を検知する自動集計ツールを自ら実装してチームへ展開"
+            - "開発チームへ顧客要望を起票する際、再現手順・影響顧客数・代替案を構造化して共有するテンプレートを作成"
+          results:
+            - "担当顧客の年間継続率を88%から94%へ改善"
+            - "週次KPI集計工数をチーム合計で週6時間から約30分へ削減"
+            - "開発チームへの仕様相談の往復回数を減らし、主要要望4件の機能改善リリースに貢献"
+          scope:
+            - "導入設計・オンボーディング"
+            - "利用データ分析"
+            - "社内業務自動化"
+            - "開発連携・要件整理"
+          techStack:
+            - "SQL / BigQuery"
+            - "GAS / TypeScript"
+            - "Salesforce"
+            - "Notion / Slack"
+          roleAndTeam: "カスタマーサクセス部\n6名中リーダー補佐"
+
+        - period:
+            start: "2020-04"
+            end: "2022-09"
+          title: "中小企業向けクラウドSaaSの新規法人営業"
+          challenge: "導入後の活用イメージが伝わらず商談が長期化し、失注率が高い状態が続いていた。"
+          actions:
+            - "顧客の既存Excel業務をヒアリングして現行フロー図を起こし、SaaS移行後の削減工数を具体化した提案資料を作成"
+            - "商談記録の失注理由をカテゴリ別に整理し、よくある懸念への回答集をチーム内で共有"
+          results:
+            - "年間受注目標を2期連続達成（達成率108%・112%）"
+            - "初回商談から受注までの平均リードタイムを42日から31日へ短縮"
+          scope:
+            - "課題ヒアリング"
+            - "業務フロー提案"
+            - "契約折衝・導入引継ぎ"
+          techStack:
+            - "Salesforce"
+            - "Excel / Spreadsheet"
+            - "Slack"
+          roleAndTeam: "法人営業部\n8名チーム"
+
+  selfPr:
+    - title: "現場の課題を構造化し、自ら実装して改善までやり切る力"
+      body: "前職では問い合わせ集計の手作業を放置せず、データ構造と入力ミス要因を整理したうえで自動化ツールを自作し、チームの週次作業を6時間から30分へ短縮しました。技術そのものを目的にせず、誰のどんな困りごとを解決するかから逆算して設計・実装できることが強みです。"
+    - title: "検証と振り返りを習慣化した継続的な学習・開発スタイル"
+      body: "個人開発では動くだけで終わりにせず、スキーマ検証や自動テスト、CIによる継続チェックを初期段階から組み込んでいます。つまずいた設計判断やデバッグの記録を技術記事として言語化し、再現可能な知識として積み上げることを継続しています。"
+
+  outputs:
+    - title: "GASとTypeScriptでチームの週次KPI集計を自動化した設計記録"
+      platform: "Zenn"
+      date: "2025-05"
+      url: "https://zenn.dev/example_taro/articles/gas-report-automation"
+      note: "入力バリデーションと設定分離の設計判断を整理"
+    - title: "個人開発でZodとVitestを導入して状態遷移バグを潰した話"
+      platform: "Zenn"
+      date: "2025-12"
+      url: "https://zenn.dev/example_taro/articles/zod-vitest-state-transitions"
+      note: "境界バリデーションとテスト設計の実践メモ"
