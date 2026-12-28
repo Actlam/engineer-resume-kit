@@ -6,6 +6,41 @@ Claude Code / Cursor / Codex / Antigravity / Orca などの AI エージェン�
 
 ---
 
+## 完成イメージ（サンプル出力）
+
+以下は付属の架空サンプル YAML（`data/profile.*.example.yaml`）からそのままビルドした実際の出力見本です。画像をクリックすると拡大表示できます（PDF もそのまま開けます）。
+
+### 未経験 → Webエンジニア転職サンプル（架空人物：山田 太郎）
+
+- **職務経歴書（全3ページ）**: [サンプル職務経歴書 PDF を開く](./docs/examples/pdf/career-change-cv.pdf)
+
+| 1ページ目：職務要約・技術スキル表・個人開発 | 2ページ目：業務自動化・前職の実務経験 | 3ページ目：自己PR・技術アウトプット |
+| :---: | :---: | :---: |
+| [![未経験転職 職務経歴書 1ページ目](./docs/examples/images/career-change-cv-p1.png)](./docs/examples/images/career-change-cv-p1.png) | [![未経験転職 職務経歴書 2ページ目](./docs/examples/images/career-change-cv-p2.png)](./docs/examples/images/career-change-cv-p2.png) | [![未経験転職 職務経歴書 3ページ目](./docs/examples/images/career-change-cv-p3.png)](./docs/examples/images/career-change-cv-p3.png) |
+
+- **履歴書（JIS / 転職標準 A4・全2ページ）**: [サンプル履歴書 PDF を開く](./docs/examples/pdf/career-change-resume.pdf)
+
+| 1ページ目：基本情報・顔写真枠・学歴/職歴 | 2ページ目：免許・資格・志望動機・本人希望欄 |
+| :---: | :---: |
+| [![未経験転職 履歴書 1ページ目](./docs/examples/images/career-change-resume-p1.png)](./docs/examples/images/career-change-resume-p1.png) | [![未経験転職 履歴書 2ページ目](./docs/examples/images/career-change-resume-p2.png)](./docs/examples/images/career-change-resume-p2.png) |
+
+### 経験者エンジニア向けサンプル（架空人物：佐藤 花子）
+
+- **職務経歴書（全3ページ）**: [経験者サンプル職務経歴書 PDF を開く](./docs/examples/pdf/experienced-cv.pdf)
+
+<details>
+<summary>経験者エンジニア向け 職務経歴書プレビュー（1〜3ページ目）を開く</summary>
+
+| 1ページ目：職務要約・スキル表・直近経歴 | 2ページ目：開発経歴・自己PR | 3ページ目：技術アウトプット |
+| :---: | :---: | :---: |
+| [![経験者 職務経歴書 1ページ目](./docs/examples/images/experienced-cv-p1.png)](./docs/examples/images/experienced-cv-p1.png) | [![経験者 職務経歴書 2ページ目](./docs/examples/images/experienced-cv-p2.png)](./docs/examples/images/experienced-cv-p2.png) | [![経験者 職務経歴書 3ページ目](./docs/examples/images/experienced-cv-p3.png)](./docs/examples/images/experienced-cv-p3.png) |
+
+</details>
+
+> 掲載している見本はすべて架空のデータです。テンプレートや組版を変更した際は `pnpm build:examples` で `docs/examples/` 内の見本 PDF / プレビュー PNG を一括再生成できます（あなた個人の実出力先である `output/` は `.gitignore` で保護されたまま変わりません）。
+
+---
+
 ## 3ステップで使い始める
 
 ### Step 1: リポジトリを用意してセットアップする
@@ -82,6 +117,7 @@ pnpm verify --allow-example
 | --- | --- |
 | `pnpm run setup:browser` | PDF 生成用の Playwright Chromium をインストール |
 | `pnpm build [--input <yaml>] [--bump] [--note "<変更内容>"]` | YAML を検証し、履歴書・職務経歴書の PDF / Word を生成して `output/README.md` を更新 |
+| `pnpm build:examples` | `docs/examples/` 内の公式サンプル PDF と README 掲載用プレビュー PNG を再生成 |
 | `pnpm verify [--version v0.01] [--allow-example]` | 生成された PDF / Word を自動検品し、`output/renders/` に各ページの PNG を出力 |
 | `pnpm test` | スキーマ・HTML/DOCX 生成・版管理ロジックの自動テスト（Vitest）を実行 |
 | `pnpm typecheck` | TypeScript の型チェックを実行 |
@@ -130,6 +166,7 @@ pnpm verify --allow-example
 │   ├── profile.career-change.example.yaml # 【主役】未経験→エンジニア転職の架空サンプル
 │   ├── profile.experienced.example.yaml   # 経験者Webエンジニアの架空サンプル
 │   └── photos/                            # 証明写真置き場（Git除外）
+├── docs/examples/                         # README 掲載用の架空サンプル見本（PDF / PNG）
 ├── src/
 │   ├── schema.ts                          # Zod スキーマ・時系列/URL検証・年齢計算
 │   ├── html-utils.ts                      # HTMLエスケープ・画像読み込み
@@ -139,6 +176,7 @@ pnpm verify --allow-example
 │   ├── render-resume-docx.ts              # 履歴書 Word (.docx) 生成
 │   ├── render-cv-docx.ts                  # 職務経歴書 Word (.docx) 生成
 │   ├── build.ts                           # ビルド CLI
+│   ├── build-examples.ts                  # 公式サンプル見本（docs/examples/）再生成 CLI
 │   └── verify.ts                          # 自動検品 & PDF→PNG レンダリング CLI
 ├── tests/                                 # Vitest 自動テスト
 └── output/                                # 出力先（PDF / Word / 版一覧 / 検品PNG）
