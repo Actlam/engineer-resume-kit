@@ -5,9 +5,10 @@ import {
   ExternalHyperlink,
   ImageRun,
   Packer,
-  PageBreak,
   Paragraph,
   ShadingType,
+  TabStopPosition,
+  TabStopType,
   Table,
   TableCell,
   TableLayoutType,
@@ -19,27 +20,35 @@ import {
 import {
   calculateAge,
   formatJapaneseDate,
+  parseIsoDate,
   resolveFileNameLabel,
   type Profile,
 } from "./schema.js";
 import { splitParagraphs, type LoadedImage } from "./html-utils.js";
 
-const FONT_FAMILY = "Yu Gothic";
+const FONT_FAMILY = "Hiragino Sans";
 const PAGE_WIDTH_DXA = 11906;
 const PAGE_HEIGHT_DXA = 16838;
-const MARGIN_DXA = 720; // ~12.7mm
-const CONTENT_WIDTH_DXA = PAGE_WIDTH_DXA - MARGIN_DXA * 2; // 10466
+const MARGIN_TB_DXA = 680; // 12mm
+const MARGIN_LR_DXA = 794; // 14mm
+const CONTENT_WIDTH_DXA = PAGE_WIDTH_DXA - MARGIN_LR_DXA * 2; // 10318 dxa
 
-const SOLID_BORDER = {
+const SOLID_BLACK = {
   style: BorderStyle.SINGLE,
-  size: 6,
-  color: "374151",
+  size: 4, // 0.5pt
+  color: "000000",
 };
 
-const DASHED_BORDER = {
+const DOTTED_BLACK = {
+  style: BorderStyle.DOTTED,
+  size: 4, // 0.5pt
+  color: "000000",
+};
+
+const DASHED_BLACK = {
   style: BorderStyle.DASHED,
   size: 4,
-  color: "9CA3AF",
+  color: "000000",
 };
 
 const NO_BORDER = {
@@ -48,165 +57,73 @@ const NO_BORDER = {
   color: "FFFFFF",
 };
 
-const CELL_MARGINS = {
-  top: 70,
-  bottom: 70,
-  left: 110,
-  right: 110,
-};
+const COMPACT_MARGINS = { top: 45, bottom: 45, left: 75, right: 75 };
 
-function textRun(text: string, options?: { bold?: boolean; size?: number; color?: string }): TextRun {
+function run(text: string, options?: { bold?: boolean; size?: number; color?: string }): TextRun {
   return new TextRun({
     text,
     font: FONT_FAMILY,
     bold: options?.bold ?? false,
-    size: options?.size ?? 18, // 9pt
-    color: options?.color ?? "111827",
+    size: options?.size ?? 16, // 8pt
+    color: options?.color ?? "000000",
   });
 }
 
-function labelParagraph(label: string): Paragraph {
-  return new Paragraph({
-    spacing: { after: 30 },
-    children: [textRun(label, { size: 14, color: "4B5563" })],
-  });
+function formatAmount(value: number | undefined): string {
+  return value !== undefined ? String(value) : "　　";
 }
 
-function headerCell(text: string, widthDxa: number): TableCell {
+function verticalLabelCell(lines: readonly string[], rowSpan: number, width: number): TableCell {
   return new TableCell({
-    width: { size: widthDxa, type: WidthType.DXA },
-    shading: { type: ShadingType.CLEAR, fill: "F3F4F6" },
+    width: { size: width, type: WidthType.DXA },
+    rowSpan,
     verticalAlign: VerticalAlign.CENTER,
-    margins: CELL_MARGINS,
+    margins: { top: 40, bottom: 40, left: 30, right: 30 },
     borders: {
-      top: SOLID_BORDER,
-      bottom: SOLID_BORDER,
-      left: SOLID_BORDER,
-      right: SOLID_BORDER,
+      top: SOLID_BLACK,
+      bottom: SOLID_BLACK,
+      left: SOLID_BLACK,
+      right: SOLID_BLACK,
+    },
+    children: lines.map(
+      (line) =>
+        new Paragraph({
+          alignment: AlignmentType.CENTER,
+          spacing: { after: 30 },
+          children: [run(line, { bold: true, size: 15 })],
+        }),
+    ),
+  });
+}
+
+function grayHeaderCell(
+  text: string,
+  width: number,
+  options?: { columnSpan?: number; align?: (typeof AlignmentType)[keyof typeof AlignmentType] },
+): TableCell {
+  return new TableCell({
+    width: { size: width, type: WidthType.DXA },
+    columnSpan: options?.columnSpan,
+    shading: { type: ShadingType.CLEAR, fill: "EAEAEA" },
+    verticalAlign: VerticalAlign.CENTER,
+    margins: { top: 45, bottom: 45, left: 80, right: 80 },
+    borders: {
+      top: SOLID_BLACK,
+      bottom: SOLID_BLACK,
+      left: SOLID_BLACK,
+      right: SOLID_BLACK,
     },
     children: [
       new Paragraph({
-        alignment: AlignmentType.CENTER,
-        children: [textRun(text, { bold: true, size: 17 })],
+        alignment: options?.align ?? AlignmentType.CENTER,
+        children: [run(text, { bold: true, size: 15 })],
       }),
     ],
   });
 }
 
-function historyRow(
-  year: string,
-  month: string,
-  desc: string,
-  options?: { align?: (typeof AlignmentType)[keyof typeof AlignmentType]; bold?: boolean; shaded?: boolean },
-): TableRow {
-  const yearW = 1000;
-  const monthW = 650;
-  const descW = CONTENT_WIDTH_DXA - yearW - monthW;
-
-  const cellBorders = {
-    top: SOLID_BORDER,
-    bottom: SOLID_BORDER,
-    left: SOLID_BORDER,
-    right: SOLID_BORDER,
-  };
-
-  return new TableRow({
-    cantSplit: true,
-    children: [
-      new TableCell({
-        width: { size: yearW, type: WidthType.DXA },
-        borders: cellBorders,
-        margins: CELL_MARGINS,
-        verticalAlign: VerticalAlign.CENTER,
-        children: [
-          new Paragraph({
-            alignment: AlignmentType.CENTER,
-            children: [textRun(year, { size: 18 })],
-          }),
-        ],
-      }),
-      new TableCell({
-        width: { size: monthW, type: WidthType.DXA },
-        borders: cellBorders,
-        margins: CELL_MARGINS,
-        verticalAlign: VerticalAlign.CENTER,
-        children: [
-          new Paragraph({
-            alignment: AlignmentType.CENTER,
-            children: [textRun(month, { size: 18 })],
-          }),
-        ],
-      }),
-      new TableCell({
-        width: { size: descW, type: WidthType.DXA },
-        borders: cellBorders,
-        margins: CELL_MARGINS,
-        shading: options?.shaded ? { type: ShadingType.CLEAR, fill: "F9FAFB" } : undefined,
-        verticalAlign: VerticalAlign.CENTER,
-        children: [
-          new Paragraph({
-            alignment: options?.align ?? AlignmentType.LEFT,
-            children: [textRun(desc, { size: 18, bold: options?.bold })],
-          }),
-        ],
-      }),
-    ],
-  });
-}
-
-function createBoxSection(title: string, bodyText: string, minLineBreaks = 2): Table {
-  const paragraphs = splitParagraphs(bodyText).map(
-    (line) =>
-      new Paragraph({
-        spacing: { after: 80, line: 320 },
-        alignment: AlignmentType.LEFT,
-        children: [textRun(line, { size: 18 })],
-      }),
-  );
-
-  for (let i = 0; i < minLineBreaks; i += 1) {
-    paragraphs.push(new Paragraph({ children: [textRun("", { size: 18 })] }));
-  }
-
-  return new Table({
-    width: { size: CONTENT_WIDTH_DXA, type: WidthType.DXA },
-    layout: TableLayoutType.FIXED,
-    rows: [
-      new TableRow({
-        cantSplit: true,
-        children: [
-          new TableCell({
-            width: { size: CONTENT_WIDTH_DXA, type: WidthType.DXA },
-            shading: { type: ShadingType.CLEAR, fill: "F3F4F6" },
-            margins: CELL_MARGINS,
-            borders: {
-              top: SOLID_BORDER,
-              bottom: SOLID_BORDER,
-              left: SOLID_BORDER,
-              right: SOLID_BORDER,
-            },
-            children: [new Paragraph({ children: [textRun(title, { bold: true, size: 17 })] })],
-          }),
-        ],
-      }),
-      new TableRow({
-        cantSplit: true,
-        children: [
-          new TableCell({
-            width: { size: CONTENT_WIDTH_DXA, type: WidthType.DXA },
-            margins: { top: 120, bottom: 120, left: 140, right: 140 },
-            borders: {
-              top: SOLID_BORDER,
-              bottom: SOLID_BORDER,
-              left: SOLID_BORDER,
-              right: SOLID_BORDER,
-            },
-            children: paragraphs,
-          }),
-        ],
-      }),
-    ],
-  });
+function spacer(): Paragraph {
+  return new Paragraph({ spacing: { before: 0, after: 90 }, children: [] });
 }
 
 export interface ResumeDocxOptions {
@@ -218,204 +135,123 @@ export interface ResumeDocxOptions {
 export async function renderResumeDocx({ profile, version, photo }: ResumeDocxOptions): Promise<Buffer> {
   const { personal, resume, meta } = profile;
   const age = calculateAge(personal.birthDate, meta.updatedDate);
-  const birthFormatted = formatJapaneseDate(personal.birthDate);
+  const birth = parseIsoDate(personal.birthDate);
+  const birthLine = birth ? `${birth.year} 年 ${birth.month} 月 ${birth.day} 日` : personal.birthDate;
   const updatedFormatted = formatJapaneseDate(meta.updatedDate);
   const docTitle = `履歴書_${resolveFileNameLabel(profile)}_${version}`;
 
-  const leftInfoW = 8400;
-  const photoColW = CONTENT_WIDTH_DXA - leftInfoW;
+  // Block 1: Basic Info (~8050 dxa) + gap (320) + Photo (~1948 dxa) = 10318
+  const basicTableW = 8050;
+  const gapW = 320;
+  const photoCellW = CONTENT_WIDTH_DXA - basicTableW - gapW;
 
-  const photoCellChildren = photo
-    ? [
-        new Paragraph({
-          alignment: AlignmentType.CENTER,
-          children: [
-            new ImageRun({
-              type: photo.extension,
-              data: photo.buffer,
-              transformation: { width: 113, height: 151 }, // 30mm x 40mm
-            }),
-          ],
-        }),
-      ]
-    : [
-        new Paragraph({
-          alignment: AlignmentType.CENTER,
-          spacing: { before: 420, after: 80 },
-          children: [textRun("写真を貼る位置", { size: 15, bold: true, color: "6B7280" })],
-        }),
-        new Paragraph({
-          alignment: AlignmentType.CENTER,
-          children: [textRun("縦 40mm × 横 30mm", { size: 14, color: "6B7280" })],
-        }),
-      ];
+  const b1 = 1000;
+  const b2 = 2210;
+  const b3 = 690;
+  const b4 = 1810;
+  const b5 = 840;
+  const b6 = basicTableW - b1 - b2 - b3 - b4 - b5; // 1500
 
-  const headerBanner = new Table({
-    width: { size: CONTENT_WIDTH_DXA, type: WidthType.DXA },
+  const basicTable = new Table({
+    width: { size: basicTableW, type: WidthType.DXA },
     layout: TableLayoutType.FIXED,
     rows: [
-      new TableRow({
-        children: [
-          new TableCell({
-            width: { size: 5200, type: WidthType.DXA },
-            borders: { top: NO_BORDER, bottom: NO_BORDER, left: NO_BORDER, right: NO_BORDER },
-            children: [
-              new Paragraph({
-                children: [textRun("履  歴  書", { bold: true, size: 32 })],
-              }),
-            ],
-          }),
-          new TableCell({
-            width: { size: CONTENT_WIDTH_DXA - 5200, type: WidthType.DXA },
-            verticalAlign: VerticalAlign.BOTTOM,
-            borders: { top: NO_BORDER, bottom: NO_BORDER, left: NO_BORDER, right: NO_BORDER },
-            children: [
-              new Paragraph({
-                alignment: AlignmentType.RIGHT,
-                children: [textRun(`${updatedFormatted}現在`, { size: 18, color: "374151" })],
-              }),
-            ],
-          }),
-        ],
-      }),
-    ],
-  });
-
-  const personalInfoTable = new Table({
-    width: { size: CONTENT_WIDTH_DXA, type: WidthType.DXA },
-    layout: TableLayoutType.FIXED,
-    rows: [
+      // Row 1
       new TableRow({
         cantSplit: true,
         children: [
           new TableCell({
-            width: { size: leftInfoW, type: WidthType.DXA },
-            margins: CELL_MARGINS,
-            borders: { top: SOLID_BORDER, bottom: DASHED_BORDER, left: SOLID_BORDER, right: SOLID_BORDER },
-            children: [
-              labelParagraph("ふりがな"),
-              new Paragraph({ children: [textRun(personal.furigana, { size: 16 })] }),
-            ],
-          }),
-          new TableCell({
-            width: { size: photoColW, type: WidthType.DXA },
-            rowSpan: 5,
+            width: { size: b1, type: WidthType.DXA },
+            margins: COMPACT_MARGINS,
             verticalAlign: VerticalAlign.CENTER,
-            margins: { top: 80, bottom: 80, left: 100, right: 100 },
-            borders: { top: DASHED_BORDER, bottom: DASHED_BORDER, left: DASHED_BORDER, right: DASHED_BORDER },
-            children: photoCellChildren,
+            borders: { top: SOLID_BLACK, bottom: DOTTED_BLACK, left: SOLID_BLACK, right: DOTTED_BLACK },
+            children: [new Paragraph({ alignment: AlignmentType.CENTER, children: [run("ふりがな", { size: 14 })] })],
+          }),
+          new TableCell({
+            width: { size: b2, type: WidthType.DXA },
+            margins: COMPACT_MARGINS,
+            verticalAlign: VerticalAlign.CENTER,
+            borders: { top: SOLID_BLACK, bottom: DOTTED_BLACK, left: DOTTED_BLACK, right: SOLID_BLACK },
+            children: [new Paragraph({ children: [run(personal.furigana, { size: 15 })] })],
+          }),
+          new TableCell({
+            width: { size: b3, type: WidthType.DXA },
+            margins: COMPACT_MARGINS,
+            verticalAlign: VerticalAlign.CENTER,
+            borders: { top: SOLID_BLACK, bottom: SOLID_BLACK, left: SOLID_BLACK, right: SOLID_BLACK },
+            children: [new Paragraph({ alignment: AlignmentType.CENTER, children: [run("性別", { size: 14 })] })],
+          }),
+          new TableCell({
+            width: { size: b4, type: WidthType.DXA },
+            margins: COMPACT_MARGINS,
+            verticalAlign: VerticalAlign.CENTER,
+            borders: { top: SOLID_BLACK, bottom: SOLID_BLACK, left: SOLID_BLACK, right: SOLID_BLACK },
+            children: [new Paragraph({ alignment: AlignmentType.CENTER, children: [run("生年月日", { size: 14 })] })],
+          }),
+          new TableCell({
+            width: { size: b5, type: WidthType.DXA },
+            margins: COMPACT_MARGINS,
+            verticalAlign: VerticalAlign.CENTER,
+            borders: { top: SOLID_BLACK, bottom: SOLID_BLACK, left: SOLID_BLACK, right: DOTTED_BLACK },
+            children: [new Paragraph({ alignment: AlignmentType.CENTER, children: [run("電話番号", { size: 14 })] })],
+          }),
+          new TableCell({
+            width: { size: b6, type: WidthType.DXA },
+            margins: COMPACT_MARGINS,
+            verticalAlign: VerticalAlign.CENTER,
+            borders: { top: SOLID_BLACK, bottom: SOLID_BLACK, left: DOTTED_BLACK, right: SOLID_BLACK },
+            children: [new Paragraph({ children: [run(personal.phone, { size: 15 })] })],
           }),
         ],
       }),
+      // Row 2
       new TableRow({
         cantSplit: true,
         children: [
           new TableCell({
-            width: { size: leftInfoW, type: WidthType.DXA },
-            margins: CELL_MARGINS,
-            borders: { top: DASHED_BORDER, bottom: SOLID_BORDER, left: SOLID_BORDER, right: SOLID_BORDER },
-            children: [
-              labelParagraph("氏名"),
-              new Paragraph({
-                spacing: { before: 40, after: 40 },
-                children: [textRun(personal.fullName, { bold: true, size: 28 })],
-              }),
-            ],
+            width: { size: b1, type: WidthType.DXA },
+            margins: COMPACT_MARGINS,
+            verticalAlign: VerticalAlign.CENTER,
+            borders: { top: DOTTED_BLACK, bottom: SOLID_BLACK, left: SOLID_BLACK, right: DOTTED_BLACK },
+            children: [new Paragraph({ alignment: AlignmentType.CENTER, children: [run("氏名", { size: 14 })] })],
           }),
-        ],
-      }),
-      new TableRow({
-        cantSplit: true,
-        children: [
           new TableCell({
-            width: { size: leftInfoW, type: WidthType.DXA },
-            margins: CELL_MARGINS,
-            borders: { top: SOLID_BORDER, bottom: SOLID_BORDER, left: SOLID_BORDER, right: SOLID_BORDER },
-            children: [
-              labelParagraph(personal.gender ? "生年月日・性別" : "生年月日"),
-              new Paragraph({
-                children: [
-                  textRun(
-                    personal.gender
-                      ? `${birthFormatted}生（満 ${age} 歳）　／　性別：${personal.gender}`
-                      : `${birthFormatted}生（満 ${age} 歳）`,
-                    { size: 18 },
-                  ),
-                ],
-              }),
-            ],
+            width: { size: b2, type: WidthType.DXA },
+            margins: { top: 75, bottom: 75, left: 90, right: 75 },
+            verticalAlign: VerticalAlign.CENTER,
+            borders: { top: DOTTED_BLACK, bottom: SOLID_BLACK, left: DOTTED_BLACK, right: SOLID_BLACK },
+            children: [new Paragraph({ children: [run(personal.fullName, { bold: true, size: 26 })] })], // 13pt
           }),
-        ],
-      }),
-      new TableRow({
-        cantSplit: true,
-        children: [
           new TableCell({
-            width: { size: leftInfoW, type: WidthType.DXA },
-            margins: CELL_MARGINS,
-            borders: { top: SOLID_BORDER, bottom: DASHED_BORDER, left: SOLID_BORDER, right: SOLID_BORDER },
-            children: [
-              labelParagraph("ふりがな"),
-              new Paragraph({ children: [textRun(personal.addressFurigana, { size: 16 })] }),
-            ],
+            width: { size: b3, type: WidthType.DXA },
+            margins: COMPACT_MARGINS,
+            verticalAlign: VerticalAlign.CENTER,
+            borders: { top: SOLID_BLACK, bottom: SOLID_BLACK, left: SOLID_BLACK, right: SOLID_BLACK },
+            children: [new Paragraph({ alignment: AlignmentType.CENTER, children: [run(personal.gender ?? "", { size: 16 })] })],
           }),
-        ],
-      }),
-      new TableRow({
-        cantSplit: true,
-        children: [
           new TableCell({
-            width: { size: leftInfoW, type: WidthType.DXA },
-            margins: CELL_MARGINS,
-            borders: { top: DASHED_BORDER, bottom: SOLID_BORDER, left: SOLID_BORDER, right: SOLID_BORDER },
+            width: { size: b4, type: WidthType.DXA },
+            margins: COMPACT_MARGINS,
+            verticalAlign: VerticalAlign.CENTER,
+            borders: { top: SOLID_BLACK, bottom: SOLID_BLACK, left: SOLID_BLACK, right: SOLID_BLACK },
             children: [
-              labelParagraph("現住所"),
-              new Paragraph({ children: [textRun(`〒${personal.postalCode}`, { size: 17 })] }),
-              new Paragraph({ children: [textRun(personal.address, { size: 18 })] }),
-            ],
-          }),
-        ],
-      }),
-    ],
-  });
-
-  const phoneW = 4200;
-  const emailW = CONTENT_WIDTH_DXA - phoneW;
-  const contactTable = new Table({
-    width: { size: CONTENT_WIDTH_DXA, type: WidthType.DXA },
-    layout: TableLayoutType.FIXED,
-    rows: [
-      new TableRow({
-        cantSplit: true,
-        children: [
-          new TableCell({
-            width: { size: phoneW, type: WidthType.DXA },
-            margins: CELL_MARGINS,
-            borders: { top: SOLID_BORDER, bottom: SOLID_BORDER, left: SOLID_BORDER, right: SOLID_BORDER },
-            children: [
-              labelParagraph("電話番号"),
-              new Paragraph({ children: [textRun(personal.phone, { size: 18 })] }),
+              new Paragraph({ children: [run(birthLine, { size: 15 })] }),
+              new Paragraph({ alignment: AlignmentType.RIGHT, spacing: { before: 40 }, children: [run(`満 ${age} 歳`, { size: 15 })] }),
             ],
           }),
           new TableCell({
-            width: { size: emailW, type: WidthType.DXA },
-            margins: CELL_MARGINS,
-            borders: { top: SOLID_BORDER, bottom: SOLID_BORDER, left: SOLID_BORDER, right: SOLID_BORDER },
+            width: { size: b5 + b6, type: WidthType.DXA },
+            columnSpan: 2,
+            margins: COMPACT_MARGINS,
+            verticalAlign: VerticalAlign.TOP,
+            borders: { top: SOLID_BLACK, bottom: SOLID_BLACK, left: SOLID_BLACK, right: SOLID_BLACK },
             children: [
-              labelParagraph("メールアドレス"),
+              new Paragraph({ spacing: { after: 20 }, children: [run("Email", { size: 13 })] }),
               new Paragraph({
                 children: [
                   new ExternalHyperlink({
                     link: `mailto:${personal.email}`,
-                    children: [
-                      new TextRun({
-                        text: personal.email,
-                        font: FONT_FAMILY,
-                        size: 18,
-                        color: "1D4ED8",
-                        underline: {},
-                      }),
-                    ],
+                    children: [run(personal.email, { size: 14 })],
                   }),
                 ],
               }),
@@ -423,53 +259,463 @@ export async function renderResumeDocx({ profile, version, photo }: ResumeDocxOp
           }),
         ],
       }),
+      // Row 3: Address furigana
+      new TableRow({
+        cantSplit: true,
+        children: [
+          new TableCell({
+            width: { size: b1, type: WidthType.DXA },
+            margins: COMPACT_MARGINS,
+            verticalAlign: VerticalAlign.CENTER,
+            borders: { top: SOLID_BLACK, bottom: DOTTED_BLACK, left: SOLID_BLACK, right: DOTTED_BLACK },
+            children: [new Paragraph({ alignment: AlignmentType.CENTER, children: [run("ふりがな", { size: 14 })] })],
+          }),
+          new TableCell({
+            width: { size: basicTableW - b1, type: WidthType.DXA },
+            columnSpan: 5,
+            margins: COMPACT_MARGINS,
+            verticalAlign: VerticalAlign.CENTER,
+            borders: { top: SOLID_BLACK, bottom: DOTTED_BLACK, left: DOTTED_BLACK, right: SOLID_BLACK },
+            children: [new Paragraph({ children: [run(personal.addressFurigana, { size: 15 })] })],
+          }),
+        ],
+      }),
+      // Row 4: Address
+      new TableRow({
+        cantSplit: true,
+        children: [
+          new TableCell({
+            width: { size: b1, type: WidthType.DXA },
+            margins: COMPACT_MARGINS,
+            verticalAlign: VerticalAlign.CENTER,
+            borders: { top: DOTTED_BLACK, bottom: SOLID_BLACK, left: SOLID_BLACK, right: DOTTED_BLACK },
+            children: [new Paragraph({ alignment: AlignmentType.CENTER, children: [run("現住所", { size: 14 })] })],
+          }),
+          new TableCell({
+            width: { size: basicTableW - b1, type: WidthType.DXA },
+            columnSpan: 5,
+            margins: COMPACT_MARGINS,
+            verticalAlign: VerticalAlign.CENTER,
+            borders: { top: DOTTED_BLACK, bottom: SOLID_BLACK, left: DOTTED_BLACK, right: SOLID_BLACK },
+            children: [
+              new Paragraph({ children: [run(`〒 ${personal.postalCode}`, { size: 15 })] }),
+              new Paragraph({ children: [run(personal.address, { size: 16 })] }),
+            ],
+          }),
+        ],
+      }),
+      // Row 5: Nearest station
+      new TableRow({
+        cantSplit: true,
+        children: [
+          new TableCell({
+            width: { size: b1, type: WidthType.DXA },
+            margins: COMPACT_MARGINS,
+            verticalAlign: VerticalAlign.CENTER,
+            borders: { top: SOLID_BLACK, bottom: SOLID_BLACK, left: SOLID_BLACK, right: DOTTED_BLACK },
+            children: [new Paragraph({ alignment: AlignmentType.CENTER, children: [run("最寄り駅", { size: 14 })] })],
+          }),
+          new TableCell({
+            width: { size: basicTableW - b1, type: WidthType.DXA },
+            columnSpan: 5,
+            margins: COMPACT_MARGINS,
+            verticalAlign: VerticalAlign.CENTER,
+            borders: { top: SOLID_BLACK, bottom: SOLID_BLACK, left: DOTTED_BLACK, right: SOLID_BLACK },
+            children: [new Paragraph({ children: [run(personal.nearestStation ?? "", { size: 16 })] })],
+          }),
+        ],
+      }),
     ],
   });
 
-  const eduWorkRows: TableRow[] = [
-    new TableRow({
-      tableHeader: true,
-      cantSplit: true,
-      children: [
-        headerCell("年", 1000),
-        headerCell("月", 650),
-        headerCell("学歴・職歴", CONTENT_WIDTH_DXA - 1650),
-      ],
-    }),
-    historyRow("", "", "学　歴", { align: AlignmentType.CENTER, bold: true, shaded: true }),
-    ...resume.education.map((e) => historyRow(String(e.year), String(e.month), e.description)),
-    historyRow("", "", "職　歴", { align: AlignmentType.CENTER, bold: true, shaded: true }),
-    ...(resume.workHistory.length === 0
-      ? [historyRow("", "", "なし")]
-      : [
-          ...resume.workHistory.map((w) => historyRow(String(w.year), String(w.month), w.description)),
-          ...(resume.currentlyEmployed ? [historyRow("", "", "現在に至る")] : []),
-        ]),
-    historyRow("", "", "以上", { align: AlignmentType.RIGHT }),
-  ];
+  const photoCellContent = photo
+    ? [
+        new Paragraph({
+          alignment: AlignmentType.CENTER,
+          children: [
+            new ImageRun({
+              type: photo.extension,
+              data: photo.buffer,
+              transformation: { width: 113, height: 151 },
+            }),
+          ],
+        }),
+      ]
+    : [
+        new Paragraph({
+          alignment: AlignmentType.CENTER,
+          spacing: { before: 480, after: 60 },
+          children: [run("写真貼付欄", { size: 15, color: "444444" })],
+        }),
+        new Paragraph({
+          alignment: AlignmentType.CENTER,
+          children: [run("縦40mm×横30mm", { size: 13, color: "444444" })],
+        }),
+      ];
 
-  const eduWorkTable = new Table({
+  const topContainer = new Table({
     width: { size: CONTENT_WIDTH_DXA, type: WidthType.DXA },
     layout: TableLayoutType.FIXED,
-    rows: eduWorkRows,
+    rows: [
+      new TableRow({
+        cantSplit: true,
+        children: [
+          new TableCell({
+            width: { size: basicTableW, type: WidthType.DXA },
+            borders: { top: NO_BORDER, bottom: NO_BORDER, left: NO_BORDER, right: NO_BORDER },
+            children: [
+              new Paragraph({
+                alignment: AlignmentType.RIGHT,
+                spacing: { after: 35 },
+                children: [run(updatedFormatted, { size: 15 })],
+              }),
+              basicTable,
+            ],
+          }),
+          new TableCell({
+            width: { size: gapW, type: WidthType.DXA },
+            borders: { top: NO_BORDER, bottom: NO_BORDER, left: NO_BORDER, right: NO_BORDER },
+            children: [new Paragraph({ children: [] })],
+          }),
+          new TableCell({
+            width: { size: photoCellW, type: WidthType.DXA },
+            verticalAlign: VerticalAlign.BOTTOM,
+            borders: photo
+              ? { top: SOLID_BLACK, bottom: SOLID_BLACK, left: SOLID_BLACK, right: SOLID_BLACK }
+              : { top: DASHED_BLACK, bottom: DASHED_BLACK, left: DASHED_BLACK, right: DASHED_BLACK },
+            margins: { top: 40, bottom: 40, left: 40, right: 40 },
+            children: photoCellContent,
+          }),
+        ],
+      }),
+    ],
   });
+
+  // Block 2: Desired Location
+  const locW1 = 1440;
+  const locW2 = 5780;
+  const locW3 = CONTENT_WIDTH_DXA - locW1 - locW2;
+  const desiredLocationTable = new Table({
+    width: { size: CONTENT_WIDTH_DXA, type: WidthType.DXA },
+    layout: TableLayoutType.FIXED,
+    rows: [
+      new TableRow({
+        cantSplit: true,
+        children: [
+          new TableCell({
+            width: { size: locW1, type: WidthType.DXA },
+            margins: COMPACT_MARGINS,
+            verticalAlign: VerticalAlign.CENTER,
+            borders: { top: SOLID_BLACK, bottom: SOLID_BLACK, left: SOLID_BLACK, right: DOTTED_BLACK },
+            children: [new Paragraph({ alignment: AlignmentType.CENTER, children: [run("希望勤務地", { size: 15 })] })],
+          }),
+          new TableCell({
+            width: { size: locW2, type: WidthType.DXA },
+            margins: COMPACT_MARGINS,
+            verticalAlign: VerticalAlign.CENTER,
+            borders: { top: SOLID_BLACK, bottom: SOLID_BLACK, left: DOTTED_BLACK, right: DOTTED_BLACK },
+            children: [new Paragraph({ children: [run(resume.desiredLocation?.location ?? "", { size: 16 })] })],
+          }),
+          new TableCell({
+            width: { size: locW3, type: WidthType.DXA },
+            margins: COMPACT_MARGINS,
+            verticalAlign: VerticalAlign.CENTER,
+            borders: { top: SOLID_BLACK, bottom: SOLID_BLACK, left: DOTTED_BLACK, right: SOLID_BLACK },
+            children: [new Paragraph({ children: [run(resume.desiredLocation?.note ?? "", { size: 16 })] })],
+          }),
+        ],
+      }),
+    ],
+  });
+
+  // Block 3: Education & Work History
+  const vLblW = 540;
+  const pYearW = 660;
+  const pMonthW = 390;
+  const pTildeW = 310;
+  const periodSumW = pYearW * 2 + pMonthW * 2 + pTildeW; // 2410
+  const histDetailW = CONTENT_WIDTH_DXA - vLblW - periodSumW; // 7368
+
+  const makeHistRow = (options: {
+    startY: string;
+    startM: string;
+    endY?: string;
+    endM?: string;
+    isCurrent?: boolean;
+    text: string;
+    status?: string;
+    topBorder: typeof SOLID_BLACK | typeof DOTTED_BLACK;
+  }): TableRow => {
+    const endCells: TableCell[] = options.isCurrent
+      ? [
+          new TableCell({
+            width: { size: pYearW + pMonthW, type: WidthType.DXA },
+            columnSpan: 2,
+            margins: COMPACT_MARGINS,
+            verticalAlign: VerticalAlign.CENTER,
+            borders: { top: options.topBorder, bottom: DOTTED_BLACK, left: DOTTED_BLACK, right: SOLID_BLACK },
+            children: [new Paragraph({ alignment: AlignmentType.CENTER, children: [run("現在", { size: 15 })] })],
+          }),
+        ]
+      : [
+          new TableCell({
+            width: { size: pYearW, type: WidthType.DXA },
+            margins: { top: 40, bottom: 40, left: 25, right: 25 },
+            verticalAlign: VerticalAlign.CENTER,
+            borders: { top: options.topBorder, bottom: DOTTED_BLACK, left: DOTTED_BLACK, right: DOTTED_BLACK },
+            children: [new Paragraph({ alignment: AlignmentType.CENTER, children: [run(options.endY ?? "", { size: 15 })] })],
+          }),
+          new TableCell({
+            width: { size: pMonthW, type: WidthType.DXA },
+            margins: { top: 40, bottom: 40, left: 20, right: 20 },
+            verticalAlign: VerticalAlign.CENTER,
+            borders: { top: options.topBorder, bottom: DOTTED_BLACK, left: DOTTED_BLACK, right: SOLID_BLACK },
+            children: [new Paragraph({ alignment: AlignmentType.CENTER, children: [run(options.endM ?? "", { size: 15 })] })],
+          }),
+        ];
+
+    return new TableRow({
+      cantSplit: true,
+      children: [
+        new TableCell({
+          width: { size: pYearW, type: WidthType.DXA },
+          margins: { top: 40, bottom: 40, left: 25, right: 25 },
+          verticalAlign: VerticalAlign.CENTER,
+          borders: { top: options.topBorder, bottom: DOTTED_BLACK, left: SOLID_BLACK, right: DOTTED_BLACK },
+          children: [new Paragraph({ alignment: AlignmentType.CENTER, children: [run(options.startY, { size: 15 })] })],
+        }),
+        new TableCell({
+          width: { size: pMonthW, type: WidthType.DXA },
+          margins: { top: 40, bottom: 40, left: 20, right: 20 },
+          verticalAlign: VerticalAlign.CENTER,
+          borders: { top: options.topBorder, bottom: DOTTED_BLACK, left: DOTTED_BLACK, right: DOTTED_BLACK },
+          children: [new Paragraph({ alignment: AlignmentType.CENTER, children: [run(options.startM, { size: 15 })] })],
+        }),
+        new TableCell({
+          width: { size: pTildeW, type: WidthType.DXA },
+          margins: { top: 40, bottom: 40, left: 10, right: 10 },
+          verticalAlign: VerticalAlign.CENTER,
+          borders: { top: options.topBorder, bottom: DOTTED_BLACK, left: DOTTED_BLACK, right: DOTTED_BLACK },
+          children: [new Paragraph({ alignment: AlignmentType.CENTER, children: [run("～", { size: 15 })] })],
+        }),
+        ...endCells,
+        new TableCell({
+          width: { size: histDetailW, type: WidthType.DXA },
+          margins: COMPACT_MARGINS,
+          verticalAlign: VerticalAlign.CENTER,
+          borders: { top: options.topBorder, bottom: DOTTED_BLACK, left: SOLID_BLACK, right: SOLID_BLACK },
+          children: [
+            new Paragraph({
+              tabStops: [{ type: TabStopType.RIGHT, position: TabStopPosition.MAX }],
+              children: options.status
+                ? [run(options.text, { size: 16 }), run(`\t${options.status}`, { size: 16 })]
+                : [run(options.text, { size: 16 })],
+            }),
+          ],
+        }),
+      ],
+    });
+  };
+
+  const eduBlankCount = resume.education.length <= 2 ? 2 : 1;
+  const eduTotalRows = 1 + resume.education.length + eduBlankCount;
+  const workBlankCount = resume.workHistory.length <= 3 ? 2 : 1;
+  const workTotalRows = 1 + Math.max(resume.workHistory.length, 1) + workBlankCount;
+
+  const historyRows: TableRow[] = [
+    new TableRow({
+      cantSplit: true,
+      children: [
+        verticalLabelCell(["学", "歴"], eduTotalRows, vLblW),
+        grayHeaderCell("期間", periodSumW, { columnSpan: 5 }),
+        grayHeaderCell("学校名・学部・学科", histDetailW),
+      ],
+    }),
+    ...resume.education.map((edu, idx) =>
+      makeHistRow({
+        startY: String(edu.startYear),
+        startM: String(edu.startMonth),
+        endY: String(edu.endYear),
+        endM: String(edu.endMonth),
+        text: edu.school,
+        status: edu.status,
+        topBorder: idx === 0 ? SOLID_BLACK : DOTTED_BLACK,
+      }),
+    ),
+    ...Array.from({ length: eduBlankCount }, () =>
+      makeHistRow({ startY: "", startM: "", endY: "", endM: "", text: "", topBorder: DOTTED_BLACK }),
+    ),
+    new TableRow({
+      cantSplit: true,
+      children: [
+        verticalLabelCell(["職", "歴"], workTotalRows, vLblW),
+        grayHeaderCell("期間", periodSumW, { columnSpan: 5 }),
+        grayHeaderCell("会社名・部署名", histDetailW),
+      ],
+    }),
+    ...(resume.workHistory.length === 0
+      ? [makeHistRow({ startY: "", startM: "", text: "なし", topBorder: SOLID_BLACK })]
+      : resume.workHistory.map((work, idx) => {
+          const isCurrent = work.endYear === undefined || work.endMonth === undefined;
+          return makeHistRow({
+            startY: String(work.startYear),
+            startM: String(work.startMonth),
+            endY: isCurrent ? undefined : String(work.endYear),
+            endM: isCurrent ? undefined : String(work.endMonth),
+            isCurrent,
+            text: work.company,
+            status: work.status ?? (isCurrent ? "現職" : "離職"),
+            topBorder: idx === 0 ? SOLID_BLACK : DOTTED_BLACK,
+          });
+        })),
+    ...Array.from({ length: workBlankCount }, () =>
+      makeHistRow({ startY: "", startM: "", endY: "", endM: "", text: "", topBorder: DOTTED_BLACK }),
+    ),
+  ];
+
+  const historyTable = new Table({
+    width: { size: CONTENT_WIDTH_DXA, type: WidthType.DXA },
+    layout: TableLayoutType.FIXED,
+    borders: {
+      top: SOLID_BLACK,
+      bottom: SOLID_BLACK,
+      left: SOLID_BLACK,
+      right: SOLID_BLACK,
+    },
+    rows: historyRows,
+  });
+
+  // Block 4: Salary
+  const sal = resume.salary;
+  const other0 = sal?.otherAllowances[0];
+  const other1 = sal?.otherAllowances[1];
+  const other2 = sal?.otherAllowances[2];
+
+  const salColA = 3690;
+  const salColB = 3690;
+  const salColC = CONTENT_WIDTH_DXA - vLblW - salColA - salColB;
+
+  const salaryRow = (
+    leftText: string,
+    midText: string,
+    rightText: string,
+    isFirst: boolean,
+    isLast: boolean,
+  ): TableRow => {
+    const topB = isFirst ? SOLID_BLACK : DOTTED_BLACK;
+    const botB = isLast ? SOLID_BLACK : DOTTED_BLACK;
+    return new TableRow({
+      cantSplit: true,
+      children: [
+        new TableCell({
+          width: { size: salColA, type: WidthType.DXA },
+          margins: COMPACT_MARGINS,
+          borders: { top: topB, bottom: botB, left: SOLID_BLACK, right: SOLID_BLACK },
+          children: [new Paragraph({ children: [run(leftText, { size: isFirst ? 14 : 15 })] })],
+        }),
+        new TableCell({
+          width: { size: salColB, type: WidthType.DXA },
+          margins: COMPACT_MARGINS,
+          borders: { top: topB, bottom: botB, left: SOLID_BLACK, right: SOLID_BLACK },
+          children: [new Paragraph({ children: [run(midText, { size: 15 })] })],
+        }),
+        new TableCell({
+          width: { size: salColC, type: WidthType.DXA },
+          margins: COMPACT_MARGINS,
+          borders: { top: topB, bottom: botB, left: SOLID_BLACK, right: SOLID_BLACK },
+          children: [new Paragraph({ children: [run(rightText, { size: 15 })] })],
+        }),
+      ],
+    });
+  };
+
+  const salaryTable = new Table({
+    width: { size: CONTENT_WIDTH_DXA, type: WidthType.DXA },
+    layout: TableLayoutType.FIXED,
+    rows: [
+      new TableRow({
+        cantSplit: true,
+        children: [
+          verticalLabelCell(["年", "収"], 5, vLblW),
+          grayHeaderCell("現職（退職時）の給与", salColA),
+          grayHeaderCell("月収のうちの各種手当", salColB),
+          grayHeaderCell("条件備考欄", salColC),
+        ],
+      }),
+      salaryRow(
+        "※各種手当てを含む（税込）",
+        `残業　手当　　${formatAmount(sal?.overtimeAllowance)} 万円`,
+        `見込み残業　${formatAmount(sal?.includedOvertimeHours)} 時間`,
+        true,
+        false,
+      ),
+      salaryRow(
+        `月収　　　　${formatAmount(sal?.monthly)} 万円`,
+        `${other0?.name ? `${other0.name}　手当` : "　　　手当"}　　${formatAmount(other0?.amount)} 万円`,
+        "",
+        false,
+        false,
+      ),
+      salaryRow(
+        `年間賞与　　${formatAmount(sal?.annualBonus)} 万円`,
+        `${other1?.name ? `${other1.name}　手当` : "　　　手当"}　　${formatAmount(other1?.amount)} 万円`,
+        "",
+        false,
+        false,
+      ),
+      salaryRow(
+        `年収　　　　${formatAmount(sal?.annualTotal)} 万円`,
+        `${other2?.name ? `${other2.name}　手当` : "　　　手当"}　　${formatAmount(other2?.amount)} 万円`,
+        "",
+        false,
+        true,
+      ),
+    ],
+  });
+
+  // Block 5: Certifications
+  const certYearW = 910;
+  const certMonthW = 620;
+  const certNameW = CONTENT_WIDTH_DXA - vLblW - certYearW - certMonthW;
+  const certRowCount = Math.max(4, resume.certifications.length);
 
   const certRows: TableRow[] = [
     new TableRow({
-      tableHeader: true,
       cantSplit: true,
       children: [
-        headerCell("年", 1000),
-        headerCell("月", 650),
-        headerCell("免許・資格", CONTENT_WIDTH_DXA - 1650),
+        verticalLabelCell(["資", "格", "・", "免", "許"], 1 + certRowCount, vLblW),
+        grayHeaderCell("取得年月", certYearW + certMonthW, { columnSpan: 2 }),
+        grayHeaderCell("資格名", certNameW),
       ],
     }),
-    ...(resume.certifications.length === 0
-      ? [historyRow("", "", "特になし")]
-      : [
-          ...resume.certifications.map((c) => historyRow(String(c.year), String(c.month), c.name)),
-          historyRow("", "", "以上", { align: AlignmentType.RIGHT }),
-        ]),
+    ...Array.from({ length: certRowCount }, (_, idx) => {
+      const cert = resume.certifications[idx];
+      const topB = idx === 0 ? SOLID_BLACK : DOTTED_BLACK;
+      const botB = idx === certRowCount - 1 ? SOLID_BLACK : DOTTED_BLACK;
+      return new TableRow({
+        cantSplit: true,
+        children: [
+          new TableCell({
+            width: { size: certYearW, type: WidthType.DXA },
+            margins: COMPACT_MARGINS,
+            borders: { top: topB, bottom: botB, left: SOLID_BLACK, right: DOTTED_BLACK },
+            children: [new Paragraph({ alignment: AlignmentType.CENTER, children: [run(cert ? String(cert.year) : "", { size: 15 })] })],
+          }),
+          new TableCell({
+            width: { size: certMonthW, type: WidthType.DXA },
+            margins: COMPACT_MARGINS,
+            borders: { top: topB, bottom: botB, left: DOTTED_BLACK, right: SOLID_BLACK },
+            children: [new Paragraph({ alignment: AlignmentType.CENTER, children: [run(cert ? String(cert.month) : "", { size: 15 })] })],
+          }),
+          new TableCell({
+            width: { size: certNameW, type: WidthType.DXA },
+            margins: COMPACT_MARGINS,
+            borders: { top: topB, bottom: botB, left: SOLID_BLACK, right: SOLID_BLACK },
+            children: [new Paragraph({ children: [run(cert ? cert.name : "", { size: 16 })] })],
+          }),
+        ],
+      });
+    }),
   ];
 
   const certTable = new Table({
@@ -478,71 +724,38 @@ export async function renderResumeDocx({ profile, version, photo }: ResumeDocxOp
     rows: certRows,
   });
 
-  const page2Children: (Paragraph | Table)[] = [
-    new Paragraph({ children: [new PageBreak()] }),
-    certTable,
-    new Paragraph({ spacing: { after: 140 }, children: [] }),
-  ];
+  // Block 6: Remarks
+  const remarkParagraphs = resume.remarks
+    ? splitParagraphs(resume.remarks).map(
+        (line) =>
+          new Paragraph({
+            spacing: { after: 45, line: 270 },
+            children: [run(line, { size: 16 })],
+          }),
+      )
+    : [new Paragraph({ children: [run("", { size: 16 })] })];
 
-  const metaItems: Array<{ label: string; value: string }> = [];
-  if (resume.commuteTime) metaItems.push({ label: "通勤時間", value: resume.commuteTime });
-  if (resume.dependents) metaItems.push({ label: "扶養家族数（配偶者を除く）", value: resume.dependents });
-  if (resume.spouse) metaItems.push({ label: "配偶者", value: resume.spouse });
-
-  if (metaItems.length > 0) {
-    const colW = Math.floor(CONTENT_WIDTH_DXA / metaItems.length);
-    page2Children.push(
-      new Table({
-        width: { size: CONTENT_WIDTH_DXA, type: WidthType.DXA },
-        layout: TableLayoutType.FIXED,
-        rows: [
-          new TableRow({
-            cantSplit: true,
-            children: metaItems.map(
-              (item) =>
-                new TableCell({
-                  width: { size: colW, type: WidthType.DXA },
-                  margins: CELL_MARGINS,
-                  borders: {
-                    top: SOLID_BORDER,
-                    bottom: SOLID_BORDER,
-                    left: SOLID_BORDER,
-                    right: SOLID_BORDER,
-                  },
-                  children: [
-                    labelParagraph(item.label),
-                    new Paragraph({ children: [textRun(item.value, { size: 18 })] }),
-                  ],
-                }),
-            ),
+  const remarksTable = new Table({
+    width: { size: CONTENT_WIDTH_DXA, type: WidthType.DXA },
+    layout: TableLayoutType.FIXED,
+    rows: [
+      new TableRow({
+        cantSplit: true,
+        children: [grayHeaderCell("備考欄", CONTENT_WIDTH_DXA, { align: AlignmentType.LEFT })],
+      }),
+      new TableRow({
+        cantSplit: true,
+        children: [
+          new TableCell({
+            width: { size: CONTENT_WIDTH_DXA, type: WidthType.DXA },
+            margins: { top: 90, bottom: 180, left: 100, right: 100 },
+            borders: { top: SOLID_BLACK, bottom: SOLID_BLACK, left: SOLID_BLACK, right: SOLID_BLACK },
+            children: remarkParagraphs,
           }),
         ],
       }),
-    );
-    page2Children.push(new Paragraph({ spacing: { after: 140 }, children: [] }));
-  }
-
-  page2Children.push(
-    createBoxSection(
-      resume.prSummary ? "志望動機" : "志望動機・自己PR・特技など",
-      resume.motivation,
-      resume.prSummary ? 1 : 2,
-    ),
-  );
-  page2Children.push(new Paragraph({ spacing: { after: 140 }, children: [] }));
-
-  if (resume.prSummary) {
-    page2Children.push(createBoxSection("自己PR・強み", resume.prSummary, 1));
-    page2Children.push(new Paragraph({ spacing: { after: 140 }, children: [] }));
-  }
-
-  page2Children.push(
-    createBoxSection(
-      "本人希望記入欄（特に給料・職種・勤務時間・勤務地・その他についての希望などがあれば記入）",
-      resume.preferences,
-      1,
-    ),
-  );
+    ],
+  });
 
   const doc = new Document({
     title: docTitle,
@@ -553,22 +766,30 @@ export async function renderResumeDocx({ profile, version, photo }: ResumeDocxOp
           page: {
             size: { width: PAGE_WIDTH_DXA, height: PAGE_HEIGHT_DXA },
             margin: {
-              top: MARGIN_DXA,
-              bottom: MARGIN_DXA,
-              left: MARGIN_DXA,
-              right: MARGIN_DXA,
+              top: MARGIN_TB_DXA,
+              bottom: MARGIN_TB_DXA,
+              left: MARGIN_LR_DXA,
+              right: MARGIN_LR_DXA,
             },
           },
         },
         children: [
-          headerBanner,
-          new Paragraph({ spacing: { after: 100 }, children: [] }),
-          personalInfoTable,
-          new Paragraph({ spacing: { after: 100 }, children: [] }),
-          contactTable,
-          new Paragraph({ spacing: { after: 120 }, children: [] }),
-          eduWorkTable,
-          ...page2Children,
+          new Paragraph({
+            alignment: AlignmentType.CENTER,
+            spacing: { after: 60 },
+            children: [run("履　歴　書", { bold: true, size: 28 })],
+          }),
+          topContainer,
+          spacer(),
+          desiredLocationTable,
+          spacer(),
+          historyTable,
+          spacer(),
+          salaryTable,
+          spacer(),
+          certTable,
+          spacer(),
+          remarksTable,
         ],
       },
     ],

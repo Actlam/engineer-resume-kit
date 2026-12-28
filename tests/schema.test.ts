@@ -5,6 +5,7 @@ import {
   calculateAge,
   formatJapaneseDate,
   formatPeriodInline,
+  formatPeriodLines,
   loadProfileFromFile,
   parseProfileYaml,
 } from "../src/schema.js";
@@ -17,9 +18,9 @@ describe("schema & example profiles", () => {
       path.join(projectRoot, "data/profile.career-change.example.yaml"),
     );
     expect(profile.meta.mode).toBe("career-change");
-    expect(profile.personal.fullName).toBe("山田 太郎");
+    expect(profile.personal.fullName).toBe("山田　太郎");
     expect(profile.cv.projects.length).toBeGreaterThanOrEqual(1);
-    expect(profile.cv.skillMatrix.length).toBeGreaterThanOrEqual(4);
+    expect(profile.cv.skillMatrix.length).toBeGreaterThanOrEqual(5);
   });
 
   it("loads experienced example YAML without errors", async () => {
@@ -27,7 +28,7 @@ describe("schema & example profiles", () => {
       path.join(projectRoot, "data/profile.experienced.example.yaml"),
     );
     expect(profile.meta.mode).toBe("experienced");
-    expect(profile.personal.fullName).toBe("佐藤 花子");
+    expect(profile.personal.fullName).toBe("佐藤　花子");
     expect(profile.cv.experiences.length).toBeGreaterThanOrEqual(2);
   });
 
@@ -39,10 +40,11 @@ describe("schema & example profiles", () => {
     expect(calculateAge("1996-02-29", "2026-03-01")).toBe(30);
   });
 
-  it("formats Japanese dates and periods", () => {
+  it("formats Japanese dates and periods without leading zeros", () => {
     expect(formatJapaneseDate("2026-04-01")).toBe("2026年4月1日");
-    expect(formatPeriodInline({ start: "2025-07", end: "現在" })).toBe("2025年07月〜現在");
-    expect(formatPeriodInline({ start: "2024-01", end: "2025-03" })).toBe("2024年01月〜2025年03月");
+    expect(formatPeriodInline({ start: "2025-07", end: "現在" })).toBe("2025年7月～現在");
+    expect(formatPeriodInline({ start: "2024-01", end: "2025-03" })).toBe("2024年1月～2025年3月");
+    expect(formatPeriodLines({ start: "2022-10", end: "現在" })).toEqual(["2022年10月", "～", "現在"]);
   });
 
   it("rejects reversed chronology in workHistory and invalid period end", () => {
@@ -61,25 +63,26 @@ personal:
   email: "test@example.org"
 resume:
   education:
-    - year: 2018
-      month: 3
-      description: "テスト大学 卒業"
+    - startYear: 2014
+      startMonth: 4
+      endYear: 2018
+      endMonth: 3
+      school: "テスト大学"
   workHistory:
-    - year: 2022
-      month: 4
-      description: "B社 入社"
-    - year: 2020
-      month: 4
-      description: "A社 入社"
-  motivation: "志望動機です。"
-  preferences: "貴社規定に従います。"
+    - startYear: 2022
+      startMonth: 4
+      company: "B社"
+    - startYear: 2020
+      startMonth: 4
+      endYear: 2022
+      endMonth: 3
+      company: "A社"
 cv:
   summary: "要約です。"
   skillMatrix:
-    - category: "言語"
-      items: "TypeScript"
-      duration: "3年"
-      proficiency: "実務開発可能"
+    - tech: "TypeScript"
+      years: "3年"
+      level: "一人称で作業可能"
   experiences:
     - company: "テスト社"
       period:
@@ -92,8 +95,10 @@ cv:
             start: "2025-05"
             end: "現在"
           title: "開発"
-          challenge: "課題"
-          actions: ["行動"]
+          overview: "概要"
+          topics:
+            - heading: "見出し"
+              body: "内容"
           scope: ["実装"]
           techStack: ["TypeScript"]
           roleAndTeam: "メンバー"
@@ -123,18 +128,17 @@ personal:
       url: "javascript:alert(1)"
 resume:
   education:
-    - year: 2020
-      month: 3
-      description: "テスト大学 卒業"
-  motivation: "志望動機"
-  preferences: "貴社規定に従います。"
+    - startYear: 2016
+      startMonth: 4
+      endYear: 2020
+      endMonth: 3
+      school: "テスト大学"
 cv:
   summary: "要約"
   skillMatrix:
-    - category: "言語"
-      items: "TypeScript"
-      duration: "1年"
-      proficiency: "個人開発"
+    - tech: "TypeScript"
+      years: "1年"
+      level: "個人開発対応可能"
   projects: []
   experiences:
     - company: "テスト社"
@@ -148,8 +152,10 @@ cv:
             start: "2020-04"
             end: "現在"
           title: "営業"
-          challenge: "課題"
-          actions: ["行動"]
+          overview: "概要"
+          topics:
+            - heading: "取り組み"
+              body: "内容"
           scope: ["提案"]
           techStack: ["Excel"]
           roleAndTeam: "担当"

@@ -16,7 +16,7 @@ const TINY_PNG = Buffer.from(
 );
 
 describe("HTML and DOCX renderers", () => {
-  it("renders career-change resume and CV HTML with expected structure", async () => {
+  it("renders 1-page business transfer resume and monochrome CV HTML", async () => {
     const profile = await loadProfileFromFile(
       path.join(projectRoot, "data/profile.career-change.example.yaml"),
     );
@@ -24,11 +24,12 @@ describe("HTML and DOCX renderers", () => {
     const resumeHtmlNoPhoto = renderResumeHtml({ profile, version: "v0.01", photo: null });
     expect(resumeHtmlNoPhoto).toContain("<title>履歴書_山田太郎_v0.01</title>");
     expect(resumeHtmlNoPhoto).toContain("満 28 歳");
-    expect(resumeHtmlNoPhoto).toContain("写真を貼る位置");
-    expect(resumeHtmlNoPhoto).toContain("学　歴");
-    expect(resumeHtmlNoPhoto).toContain("職　歴");
-    expect(resumeHtmlNoPhoto).toContain("現在に至る");
-    expect(resumeHtmlNoPhoto).toContain("以上");
+    expect(resumeHtmlNoPhoto).toContain("写真貼付欄");
+    expect(resumeHtmlNoPhoto).toContain("希望勤務地");
+    expect(resumeHtmlNoPhoto).toContain("現職（退職時）の給与");
+    expect(resumeHtmlNoPhoto).toContain("取得年月");
+    expect(resumeHtmlNoPhoto).toContain("備考欄");
+    expect(resumeHtmlNoPhoto).not.toContain("page-break");
 
     const resumeHtmlWithPhoto = renderResumeHtml({
       profile,
@@ -39,29 +40,42 @@ describe("HTML and DOCX renderers", () => {
         dataUri: `data:image/png;base64,${TINY_PNG.toString("base64")}`,
       },
     });
-    expect(resumeHtmlWithPhoto).toContain("class=\"photo-img\"");
-    expect(resumeHtmlWithPhoto).not.toContain("写真を貼る位置");
+    expect(resumeHtmlWithPhoto).toContain('class="photo-img"');
+    expect(resumeHtmlWithPhoto).not.toContain("写真貼付欄");
 
     const cvHtml = renderCvHtml({ profile, version: "v0.01" });
     expect(cvHtml).toContain("<title>職務経歴書_山田太郎_v0.01</title>");
+    expect(cvHtml).toContain("職　務　経　歴　書");
+    expect(cvHtml).toContain("■職務概要");
+    expect(cvHtml).toContain("■職務経歴　概略");
+    expect(cvHtml).toContain("■スキルレベル・経験年数");
+    expect(cvHtml).toContain("■得意分野・経験");
+    expect(cvHtml).toContain("■自己PR");
+    expect(cvHtml).toContain("■技術記事・アウトプット");
     // Career-change mode places personal projects BEFORE work experiences
-    const projectsIdx = cvHtml.indexOf("個人開発・ポートフォリオ・業務自動化プロジェクト");
-    const expIdx = cvHtml.indexOf("職務経歴（実務経験）");
+    const projectsIdx = cvHtml.indexOf("■個人開発・業務改善実績");
+    const expIdx = cvHtml.indexOf("■職務経歴</h2>");
     expect(projectsIdx).toBeGreaterThan(-1);
     expect(expIdx).toBeGreaterThan(projectsIdx);
+    // Pure monochrome styling (no navy blue accent bands)
+    expect(cvHtml).not.toContain("#1e3a5f");
+    expect(cvHtml).toContain("#e4e4e4");
+    expect(cvHtml).toContain("#e6e6e6");
     // Clickable GitHub & Demo links
     expect(cvHtml).toContain('href="https://github.com/example-taro-yamada/onboard-flow"');
     expect(cvHtml).toContain('href="https://onboard-flow.example.com"');
-    // Narrow columns explicitly left-aligned
+    // Narrow role column strictly left-aligned
     expect(cvHtml).toMatch(/\.col-role\s*\{[^}]*text-align:\s*left;/);
   });
 
-  it("renders experienced CV HTML with experiences prioritized", async () => {
+  it("renders experienced CV HTML with ■開発経歴・部門運営 and ■登壇・技術記事", async () => {
     const profile = await loadProfileFromFile(
       path.join(projectRoot, "data/profile.experienced.example.yaml"),
     );
     const cvHtml = renderCvHtml({ profile, version: "v0.01" });
     expect(cvHtml).toContain("<title>職務経歴書_佐藤花子_v0.01</title>");
+    expect(cvHtml).toContain("■開発経歴・部門運営");
+    expect(cvHtml).toContain("■登壇・技術記事");
     expect(cvHtml).toContain("株式会社架空テック");
     expect(cvHtml).toContain("株式会社サンプルシステムズ");
   });
@@ -85,7 +99,6 @@ describe("HTML and DOCX renderers", () => {
 
     for (const buf of [resumeDocx, resumeDocxPhoto, cvDocx]) {
       expect(buf.length).toBeGreaterThan(1000);
-      // OOXML files are ZIP archives starting with PK\x03\x04
       expect(buf[0]).toBe(0x50);
       expect(buf[1]).toBe(0x4b);
       expect(buf[2]).toBe(0x03);

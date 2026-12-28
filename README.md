@@ -6,6 +6,39 @@ Claude Code / Cursor / Codex / Antigravity / Orca などの AI エージェン�
 
 ---
 
+## 完成イメージ（サンプル出力）
+
+以下は付属の架空サンプル YAML（`data/profile.*.example.yaml`）からそのままビルドした実際の出力見本です。画像をクリックすると拡大表示できます（PDF もそのまま開けます）。
+
+### 未経験 → Webエンジニア転職サンプル（架空人物：山田 太郎）
+
+- **職務経歴書（純モノクロ・全3ページ）**: [サンプル職務経歴書 PDF を開く](./docs/examples/pdf/career-change-cv.pdf)
+
+| 1ページ目：職務概要・職務経歴概略・スキル表 | 2ページ目：個人開発・業務改善・職務経歴 | 3ページ目：職務経歴・得意分野・自己PR・記事 |
+| :---: | :---: | :---: |
+| [![未経験転職 職務経歴書 1ページ目](./docs/examples/images/career-change-cv-p1.png)](./docs/examples/images/career-change-cv-p1.png) | [![未経験転職 職務経歴書 2ページ目](./docs/examples/images/career-change-cv-p2.png)](./docs/examples/images/career-change-cv-p2.png) | [![未経験転職 職務経歴書 3ページ目](./docs/examples/images/career-change-cv-p3.png)](./docs/examples/images/career-change-cv-p3.png) |
+
+- **履歴書（A4 1ページ完結・転職実務フォーマット）**: [サンプル履歴書 PDF を開く](./docs/examples/pdf/career-change-resume.pdf)
+
+<a href="./docs/examples/images/career-change-resume-p1.png"><img src="./docs/examples/images/career-change-resume-p1.png" alt="未経験転職 履歴書（A4 1ページ）" width="460" /></a>
+
+### 経験者エンジニア向けサンプル（架空人物：佐藤 花子）
+
+- **職務経歴書（純モノクロ・全3ページ）**: [経験者サンプル職務経歴書 PDF を開く](./docs/examples/pdf/experienced-cv.pdf)
+
+<details>
+<summary>経験者エンジニア向け 職務経歴書プレビュー（1〜3ページ目）を開く</summary>
+
+| 1ページ目：職務概要・職務経歴概略・スキル表 | 2ページ目：開発経歴・部門運営 | 3ページ目：開発経歴・得意分野・自己PR・記事 |
+| :---: | :---: | :---: |
+| [![経験者 職務経歴書 1ページ目](./docs/examples/images/experienced-cv-p1.png)](./docs/examples/images/experienced-cv-p1.png) | [![経験者 職務経歴書 2ページ目](./docs/examples/images/experienced-cv-p2.png)](./docs/examples/images/experienced-cv-p2.png) | [![経験者 職務経歴書 3ページ目](./docs/examples/images/experienced-cv-p3.png)](./docs/examples/images/experienced-cv-p3.png) |
+
+</details>
+
+> 掲載している見本はすべて架空のデータです。テンプレートや組版を変更した際は `pnpm build:examples` で `docs/examples/` 内の見本 PDF / プレビュー PNG を一括再生成できます（あなた個人の実出力先である `output/` は `.gitignore` で保護されたまま変わりません）。
+
+---
+
 ## 3ステップで使い始める
 
 ### Step 1: リポジトリを用意してセットアップする
@@ -62,14 +95,11 @@ pnpm verify --allow-example
   - `output/職務経歴書_<氏名>_v0.01.pdf` / `.docx`
   - `output/README.md` の版一覧表（新しい順）を自動更新
 - **未経験→エンジニア転職の第一級サポート（`mode: "career-change"`）**
-  - 1ページ目前半に「技術スキル・開発環境表」を配置
-  - 5列テーブルで **個人開発・ポートフォリオ・業務自動化プロジェクト** を「課題 → 設計・技術選定の判断 → 品質担保・成果」で構造化（クリック可能な GitHub / デモ URL 付き）
-  - 異業種の実務経験も「課題 → 行動 → 成果」で再現性が伝わる構成
-  - `mode: "experienced"` に切り替えれば、経験者エンジニアの開発経歴中心レイアウトに自動最適化
-- **JIS / 転職標準 A4 履歴書**
-  - 作成基準日から満年齢を自動計算
-  - 顔写真（`personal.photoPath`）があれば縦40mm×横30mmで埋め込み、未指定なら貼付枠を描画
-  - 学歴・職歴の「学歴」「職歴」中央見出し、「現在に至る」、右寄せ「以上」を自動整形
+  - 純モノクローム（`#000000`＋ニュートラルグレー見出し＋実線外枠×点線縦仕切り）の引き締まった実務ビジネス組版
+  - 1ページ目に「職務概要」「職務経歴 概略（2列）」「スキルレベル・経験年数（3列）」をまとめ、2ページ目から「個人開発・業務改善実績」「職務経歴」の5列テーブルと「得意分野・経験」「自己PR」「技術記事・アウトプット」を配置
+  - `mode: "experienced"` に切り替えれば、経験者エンジニアの「開発経歴・部門運営」中心レイアウトに自動最適化
+- **A4 1ページ完結の転職実務 履歴書**
+  - 基本情報・顔写真枠（縦40mm×横30mm、満年齢自動計算）・最寄り駅・希望勤務地・学歴/職歴（期間5列）・年収（任意）・資格/免許・備考欄の全6ブロックを A4 1枚に綺麗に集約
 - **自動検品 CLI (`pnpm verify`)**
   - 実生成 PDF を解析し、ページ数・空白ページ・PDF Title メタデータ・サンプル名消し忘れ・リンク形式・対応 `.docx` 存在・`.gitignore` 保護を自動検証
   - 実生成 PDF の全ページを PNG 画像（`output/renders/`）へレンダリングし、エージェントおよび本人が目視確認可能
@@ -82,6 +112,7 @@ pnpm verify --allow-example
 | --- | --- |
 | `pnpm run setup:browser` | PDF 生成用の Playwright Chromium をインストール |
 | `pnpm build [--input <yaml>] [--bump] [--note "<変更内容>"]` | YAML を検証し、履歴書・職務経歴書の PDF / Word を生成して `output/README.md` を更新 |
+| `pnpm build:examples` | `docs/examples/` 内の公式サンプル PDF と README 掲載用プレビュー PNG を再生成 |
 | `pnpm verify [--version v0.01] [--allow-example]` | 生成された PDF / Word を自動検品し、`output/renders/` に各ページの PNG を出力 |
 | `pnpm test` | スキーマ・HTML/DOCX 生成・版管理ロジックの自動テスト（Vitest）を実行 |
 | `pnpm typecheck` | TypeScript の型チェックを実行 |
@@ -130,6 +161,7 @@ pnpm verify --allow-example
 │   ├── profile.career-change.example.yaml # 【主役】未経験→エンジニア転職の架空サンプル
 │   ├── profile.experienced.example.yaml   # 経験者Webエンジニアの架空サンプル
 │   └── photos/                            # 証明写真置き場（Git除外）
+├── docs/examples/                         # README 掲載用の架空サンプル見本（PDF / PNG）
 ├── src/
 │   ├── schema.ts                          # Zod スキーマ・時系列/URL検証・年齢計算
 │   ├── html-utils.ts                      # HTMLエスケープ・画像読み込み
@@ -139,6 +171,7 @@ pnpm verify --allow-example
 │   ├── render-resume-docx.ts              # 履歴書 Word (.docx) 生成
 │   ├── render-cv-docx.ts                  # 職務経歴書 Word (.docx) 生成
 │   ├── build.ts                           # ビルド CLI
+│   ├── build-examples.ts                  # 公式サンプル見本（docs/examples/）再生成 CLI
 │   └── verify.ts                          # 自動検品 & PDF→PNG レンダリング CLI
 ├── tests/                                 # Vitest 自動テスト
 └── output/                                # 出力先（PDF / Word / 版一覧 / 検品PNG）

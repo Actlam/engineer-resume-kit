@@ -8,6 +8,7 @@
   "scripts": {
     "setup:browser": "playwright install chromium",
     "build": "tsx src/build.ts",
+    "build:examples": "tsx src/build-examples.ts",
     "verify": "tsx src/verify.ts",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",

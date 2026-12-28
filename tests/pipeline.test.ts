@@ -36,7 +36,6 @@ describe("build & verify end-to-end pipeline", () => {
 
     expect(buildRes.version).toBe("v0.01");
 
-    // Without allowExample, sample name detection must fail verification
     const strictSummary = await verifyOutputs({
       outputDir: outDir,
       projectRoot,
@@ -50,7 +49,6 @@ describe("build & verify end-to-end pipeline", () => {
       ),
     ).toBe(true);
 
-    // With allowExample, verification must pass and produce rendered PNGs
     const exampleSummary = await verifyOutputs({
       outputDir: outDir,
       projectRoot,
@@ -62,7 +60,7 @@ describe("build & verify end-to-end pipeline", () => {
 
     const resumeDoc = exampleSummary.documents.find((d) => d.kind === "resume");
     const cvDoc = exampleSummary.documents.find((d) => d.kind === "cv");
-    expect(resumeDoc?.pageCount).toBe(2);
+    expect(resumeDoc?.pageCount).toBe(1);
     expect(resumeDoc?.title).toBe("履歴書_山田太郎_v0.01");
     expect(cvDoc?.pageCount).toBeGreaterThanOrEqual(2);
     expect(cvDoc?.pageCount).toBeLessThanOrEqual(3);
@@ -74,7 +72,7 @@ describe("build & verify end-to-end pipeline", () => {
     }
   });
 
-  it("builds and verifies experienced example cleanly within 2-3 CV pages", async () => {
+  it("builds and verifies experienced example cleanly (1-page resume, 2-3 page CV)", async () => {
     const outDir = await makeTempDir();
 
     await buildDocuments({
@@ -95,7 +93,7 @@ describe("build & verify end-to-end pipeline", () => {
     expect(summary.ok).toBe(true);
     const resumeDoc = summary.documents.find((d) => d.kind === "resume");
     const cvDoc = summary.documents.find((d) => d.kind === "cv");
-    expect(resumeDoc?.pageCount).toBe(2);
+    expect(resumeDoc?.pageCount).toBe(1);
     expect(cvDoc?.pageCount).toBeGreaterThanOrEqual(2);
     expect(cvDoc?.pageCount).toBeLessThanOrEqual(3);
     expect(cvDoc?.warnings).toHaveLength(0);

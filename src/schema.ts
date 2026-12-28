@@ -67,6 +67,8 @@ const httpUrlSchema = z
   }, "URL は http:// または https:// で始めてください");
 
 const nonEmptyText = z.string().trim().min(1, "空文字は指定できません");
+const yearSchema = z.number().int().min(1950).max(2100);
+const monthSchema = z.number().int().min(1).max(12);
 
 const periodSchema = z
   .object({
@@ -91,33 +93,108 @@ const linkSchema = z.object({
   url: httpUrlSchema,
 });
 
-const chronologicalEntrySchema = z.object({
-  year: z.number().int().min(1950).max(2100),
-  month: z.number().int().min(1).max(12),
-  description: nonEmptyText,
-});
+const educationPeriodSchema = z
+  .object({
+    startYear: yearSchema,
+    startMonth: monthSchema,
+    endYear: yearSchema,
+    endMonth: monthSchema,
+    school: nonEmptyText,
+    status: nonEmptyText.default("卒業"),
+  })
+  .superRefine((entry, ctx) => {
+    const startNum = toYearMonthNumber({ year: entry.startYear, month: entry.startMonth });
+    const endNum = toYearMonthNumber({ year: entry.endYear, month: entry.endMonth });
+    if (endNum < startNum) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["endYear"],
+        message: `学歴の終了年月 (${entry.endYear}年${entry.endMonth}月) は開始年月 (${entry.startYear}年${entry.startMonth}月) 以降にしてください`,
+      });
+    }
+  });
+
+const workPeriodSchema = z
+  .object({
+    startYear: yearSchema,
+    startMonth: monthSchema,
+    endYear: yearSchema.optional(),
+    endMonth: monthSchema.optional(),
+    company: nonEmptyText,
+    status: nonEmptyText.optional(),
+  })
+  .superRefine((entry, ctx) => {
+    const hasEndYear = entry.endYear !== undefined;
+    const hasEndMonth = entry.endMonth !== undefined;
+    if (hasEndYear !== hasEndMonth) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["endYear"],
+        message: "職歴の終了年月は endYear と endMonth の両方を指定するか、両方省略（現在）にしてください",
+      });
+      return;
+    }
+    if (entry.endYear !== undefined && entry.endMonth !== undefined) {
+      const startNum = toYearMonthNumber({ year: entry.startYear, month: entry.startMonth });
+      const endNum = toYearMonthNumber({ year: entry.endYear, month: entry.endMonth });
+      if (endNum < startNum) {
+        ctx.addIssue({
+          code: "custom",
+          path: ["endYear"],
+          message: `職歴の終了年月 (${entry.endYear}年${entry.endMonth}月) は開始年月 (${entry.startYear}年${entry.startMonth}月) 以降にしてください`,
+        });
+      }
+    }
+  });
 
 const certificationEntrySchema = z.object({
-  year: z.number().int().min(1950).max(2100),
-  month: z.number().int().min(1).max(12),
+  year: yearSchema,
+  month: monthSchema,
   name: nonEmptyText,
 });
 
+const allowanceItemSchema = z.object({
+  name: z.string().trim().optional(),
+  amount: z.number().nonnegative().optional(),
+});
+
+const salarySchema = z.object({
+  monthly: z.number().nonnegative().optional(),
+  annualBonus: z.number().nonnegative().optional(),
+  annualTotal: z.number().nonnegative().optional(),
+  overtimeAllowance: z.number().nonnegative().optional(),
+  otherAllowances: z.array(allowanceItemSchema).max(3).default([]),
+  includedOvertimeHours: z.number().nonnegative().optional(),
+});
+
+const desiredLocationSchema = z.object({
+  location: nonEmptyText,
+  note: nonEmptyText.optional(),
+});
+
+const careerOverviewRowSchema = z.object({
+  period: nonEmptyText,
+  description: nonEmptyText,
+});
+
 const skillRowSchema = z.object({
-  category: nonEmptyText,
-  items: nonEmptyText,
-  duration: nonEmptyText,
-  proficiency: nonEmptyText,
+  tech: nonEmptyText,
+  years: nonEmptyText,
+  level: nonEmptyText,
+});
+
+const topicSchema = z.object({
+  heading: nonEmptyText,
+  body: nonEmptyText,
 });
 
 const projectSchema = z.object({
   period: periodSchema,
   title: nonEmptyText,
-  summary: nonEmptyText,
-  decisions: z.array(nonEmptyText).min(1, "技術選定・設計判断を1つ以上記載してください"),
-  qualityAndResults: z.array(nonEmptyText).default([]),
-  scope: z.array(nonEmptyText).min(1, "担当範囲を1つ以上記載してください"),
-  techStack: z.array(nonEmptyText).min(1, "環境・技術を1つ以上記載してください"),
+  overview: nonEmptyText,
+  topics: z.array(topicSchema).min(1, "設計・取り組みトピックを1つ以上記載してください"),
+  scope: z.array(nonEmptyText).min(1, "担当業務を1つ以上記載してください"),
+  techStack: z.array(nonEmptyText).min(1, "環境・言語を1つ以上記載してください"),
   roleAndTeam: nonEmptyText,
   links: z.array(linkSchema).default([]),
 });
@@ -125,11 +202,10 @@ const projectSchema = z.object({
 const engagementSchema = z.object({
   period: periodSchema,
   title: nonEmptyText,
-  challenge: nonEmptyText,
-  actions: z.array(nonEmptyText).min(1, "取り組んだ行動を1つ以上記載してください"),
-  results: z.array(nonEmptyText).default([]),
-  scope: z.array(nonEmptyText).min(1, "担当範囲を1つ以上記載してください"),
-  techStack: z.array(nonEmptyText).min(1, "環境・技術または活用ツールを1つ以上記載してください"),
+  overview: nonEmptyText,
+  topics: z.array(topicSchema).min(1, "取り組み・実績トピックを1つ以上記載してください"),
+  scope: z.array(nonEmptyText).min(1, "担当業務を1つ以上記載してください"),
+  techStack: z.array(nonEmptyText).min(1, "環境・言語または活用ツールを1つ以上記載してください"),
   roleAndTeam: nonEmptyText,
 });
 
@@ -138,8 +214,7 @@ const experienceSchema = z.object({
   period: periodSchema,
   employmentType: nonEmptyText,
   businessDescription: nonEmptyText,
-  capital: nonEmptyText.optional(),
-  employees: nonEmptyText.optional(),
+  workOverview: nonEmptyText.optional(),
   engagements: z.array(engagementSchema).min(1, "業務・プロジェクト経歴を1件以上記載してください"),
 });
 
@@ -150,10 +225,9 @@ const selfPrItemSchema = z.object({
 
 const outputItemSchema = z.object({
   title: nonEmptyText,
-  platform: nonEmptyText,
+  platform: nonEmptyText.optional(),
   date: yearMonthSchema.optional(),
   url: httpUrlSchema,
-  note: nonEmptyText.optional(),
 });
 
 function validateChronologicalOrder<T extends { year: number; month: number }>(
@@ -194,6 +268,7 @@ export const profileSchema = z
         .regex(/^\d{3}-\d{4}$/, "郵便番号は 123-4567 形式で指定してください"),
       address: nonEmptyText,
       addressFurigana: nonEmptyText,
+      nearestStation: nonEmptyText.optional(),
       phone: z
         .string()
         .trim()
@@ -203,23 +278,20 @@ export const profileSchema = z
       links: z.array(linkSchema).default([]),
     }),
     resume: z.object({
-      education: z.array(chronologicalEntrySchema).min(1, "学歴を1件以上記載してください"),
-      workHistory: z.array(chronologicalEntrySchema).default([]),
-      currentlyEmployed: z.boolean().default(true),
+      desiredLocation: desiredLocationSchema.optional(),
+      education: z.array(educationPeriodSchema).min(1, "学歴を1件以上記載してください"),
+      workHistory: z.array(workPeriodSchema).default([]),
+      salary: salarySchema.optional(),
       certifications: z.array(certificationEntrySchema).default([]),
-      motivation: nonEmptyText,
-      prSummary: nonEmptyText.optional(),
-      commuteTime: nonEmptyText.optional(),
-      dependents: nonEmptyText.optional(),
-      spouse: nonEmptyText.optional(),
-      preferences: nonEmptyText,
+      remarks: z.string().trim().optional(),
     }),
     cv: z.object({
-      headline: nonEmptyText.optional(),
       summary: nonEmptyText,
-      skillMatrix: z.array(skillRowSchema).min(1, "技術スキル表を1行以上記載してください"),
+      careerOverview: z.array(careerOverviewRowSchema).optional(),
+      skillMatrix: z.array(skillRowSchema).min(1, "スキル表を1行以上記載してください"),
       projects: z.array(projectSchema).default([]),
       experiences: z.array(experienceSchema).min(1, "職務経歴を1社以上記載してください"),
+      strengths: z.array(nonEmptyText).default([]),
       selfPr: z.array(selfPrItemSchema).min(1, "自己PRを1件以上記載してください"),
       outputs: z.array(outputItemSchema).default([]),
     }),
@@ -239,12 +311,22 @@ export const profileSchema = z
       }
     }
 
-    validateChronologicalOrder(profile.resume.education, ["resume", "education"], "学歴", ctx);
-    validateChronologicalOrder(profile.resume.workHistory, ["resume", "workHistory"], "職歴", ctx);
+    validateChronologicalOrder(
+      profile.resume.education.map((e) => ({ year: e.startYear, month: e.startMonth })),
+      ["resume", "education"],
+      "学歴",
+      ctx,
+    );
+    validateChronologicalOrder(
+      profile.resume.workHistory.map((w) => ({ year: w.startYear, month: w.startMonth })),
+      ["resume", "workHistory"],
+      "職歴",
+      ctx,
+    );
     validateChronologicalOrder(
       profile.resume.certifications,
       ["resume", "certifications"],
-      "免許・資格",
+      "資格・免許",
       ctx,
     );
 
@@ -253,7 +335,7 @@ export const profileSchema = z
         code: "custom",
         path: ["cv", "projects"],
         message:
-          "未経験転職モード（career-change）では、個人開発・ポートフォリオ・業務改善プロジェクトを1件以上記載してください",
+          "未経験転職モード（career-change）では、個人開発・業務改善実績を1件以上記載してください",
       });
     }
   });
@@ -263,6 +345,7 @@ export type Period = z.infer<typeof periodSchema>;
 export type ProjectEntry = z.infer<typeof projectSchema>;
 export type ExperienceEntry = z.infer<typeof experienceSchema>;
 export type EngagementEntry = z.infer<typeof engagementSchema>;
+export type CareerOverviewRow = z.infer<typeof careerOverviewRowSchema>;
 
 export function parseProfileYaml(yamlText: string): Profile {
   const raw: unknown = parseYaml(yamlText);
@@ -299,24 +382,25 @@ export function formatYearMonth(ym: string): string {
   if (ym === "現在") return "現在";
   const parsed = parseYearMonth(ym);
   if (!parsed) return ym;
-  return `${parsed.year}年${String(parsed.month).padStart(2, "0")}月`;
+  return `${parsed.year}年${parsed.month}月`;
 }
 
-export function formatCompactYearMonth(ym: string): string {
-  if (ym === "現在") return "現在";
-  const parsed = parseYearMonth(ym);
-  if (!parsed) return ym;
-  return `${parsed.year}/${String(parsed.month).padStart(2, "0")}`;
-}
-
-export function formatPeriodLines(period: Period): [string, string] {
-  const startLabel = `${formatCompactYearMonth(period.start)}〜`;
-  const endLabel = formatCompactYearMonth(period.end ?? "現在");
-  return [startLabel, endLabel];
+export function formatPeriodLines(period: Period): [string, string, string] {
+  return [formatYearMonth(period.start), "～", formatYearMonth(period.end ?? "現在")];
 }
 
 export function formatPeriodInline(period: Period): string {
-  return `${formatYearMonth(period.start)}〜${formatYearMonth(period.end ?? "現在")}`;
+  return `${formatYearMonth(period.start)}～${formatYearMonth(period.end ?? "現在")}`;
+}
+
+export function resolveCareerOverviewRows(profile: Profile): CareerOverviewRow[] {
+  if (profile.cv.careerOverview && profile.cv.careerOverview.length > 0) {
+    return profile.cv.careerOverview;
+  }
+  return profile.cv.experiences.map((exp) => ({
+    period: formatPeriodInline(exp.period),
+    description: `${exp.company}（${exp.employmentType}）`,
+  }));
 }
 
 export function resolveFileNameLabel(profile: Profile): string {

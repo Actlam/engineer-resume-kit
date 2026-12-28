@@ -27,6 +27,8 @@
   - 初回 / 同じ版の再生成: `pnpm build --note "初版作成"`
   - 版番号を1つ上げて生成（`v0.01` -> `v0.02`）: `pnpm build --bump --note "個人開発欄を追記"`
   - サンプルで試す: `pnpm build --input data/profile.career-change.example.yaml --note "サンプル確認"`
+- サンプル見本（`docs/examples/`）の一括再生成:
+  - `pnpm build:examples`
 - 自動検品（ページ数・PDF Title・サンプル名残り・リンク・`.gitignore`・PNGレンダリング）:
   - 本番検品: `pnpm verify`
   - サンプルデータ検品時: `pnpm verify --allow-example`
