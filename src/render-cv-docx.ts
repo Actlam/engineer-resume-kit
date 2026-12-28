@@ -4,6 +4,7 @@ import {
   Document,
   ExternalHyperlink,
   Packer,
+  PageBreak,
   Paragraph,
   ShadingType,
   Table,
@@ -11,6 +12,7 @@ import {
   TableLayoutType,
   TableRow,
   TextRun,
+  UnderlineType,
   VerticalAlign,
   WidthType,
 } from "docx";
@@ -18,7 +20,7 @@ import {
   formatJapaneseDate,
   formatPeriodInline,
   formatPeriodLines,
-  formatYearMonth,
+  resolveCareerOverviewRows,
   resolveFileNameLabel,
   type ExperienceEntry,
   type Profile,
@@ -26,60 +28,61 @@ import {
 } from "./schema.js";
 import { splitParagraphs } from "./html-utils.js";
 
-const FONT_FAMILY = "Yu Gothic";
+const FONT_FAMILY = "Hiragino Sans";
 const PAGE_WIDTH_DXA = 11906;
 const PAGE_HEIGHT_DXA = 16838;
-const MARGIN_DXA = 720;
-const CONTENT_WIDTH_DXA = PAGE_WIDTH_DXA - MARGIN_DXA * 2; // 10466
+const MARGIN_TB_DXA = 1020; // 18.0mm
+const MARGIN_LR_DXA = 992; // 17.5mm
+const CONTENT_WIDTH_DXA = 9921; // 175.0mm
 
-const ACCENT_HEX = "1E3A5F";
-const LINK_HEX = "1D4ED8";
-const TEXT_HEX = "1E293B";
-const MUTED_HEX = "475569";
+const LINK_HEX = "1F4E79";
 
-const TABLE_BORDER = {
+const SOLID_BLACK = {
   style: BorderStyle.SINGLE,
-  size: 4,
-  color: "94A3B8",
+  size: 4, // 0.5pt
+  color: "000000",
 };
 
-const LIGHT_BORDER = {
-  style: BorderStyle.SINGLE,
-  size: 4,
-  color: "CBD5E1",
+const DOTTED_BLACK = {
+  style: BorderStyle.DOTTED,
+  size: 4, // 0.5pt
+  color: "000000",
 };
 
-const NO_BORDER = {
-  style: BorderStyle.NONE,
-  size: 0,
-  color: "FFFFFF",
-};
+// Overview 2-col widths (sum = 9921)
+const OVERVIEW_PERIOD_W = 4220;
+const OVERVIEW_DESC_W = 5701;
 
-const CELL_MARGINS = {
-  top: 80,
-  bottom: 80,
-  left: 95,
-  right: 95,
-};
+// Skill 3-col widths (sum = 9921)
+const SKILL_TECH_W = 2880;
+const SKILL_YEARS_W = 1890;
+const SKILL_LEVEL_W = 5151;
 
-// 5-column fixed widths summing to 10466 DXA
-const COL_PERIOD = 1100;
-const COL_MAIN = 4666;
-const COL_SCOPE = 1500;
-const COL_TECH = 1900;
-const COL_ROLE = 1300;
+// Detail 5-col widths (sum = 9921)
+const COL_PERIOD_W = 1251;
+const COL_MAIN_W = 4430;
+const COL_SCOPE_W = 1120;
+const COL_TECH_W = 1560;
+const COL_ROLE_W = 1560;
 
-function run(text: string, options?: { bold?: boolean; size?: number; color?: string }): TextRun {
+const SKILL_CELL_MARGINS = { top: 40, bottom: 40, left: 100, right: 100 };
+const DETAIL_CELL_MARGINS = { top: 70, bottom: 70, left: 85, right: 85 };
+
+function run(
+  text: string,
+  options?: { bold?: boolean; underline?: boolean; size?: number; color?: string },
+): TextRun {
   return new TextRun({
     text,
     font: FONT_FAMILY,
     bold: options?.bold ?? false,
-    size: options?.size ?? 17, // 8.5pt
-    color: options?.color ?? TEXT_HEX,
+    underline: options?.underline ? { type: UnderlineType.SINGLE } : undefined,
+    size: options?.size ?? 18, // 9pt
+    color: options?.color ?? "000000",
   });
 }
 
-function linkRun(text: string, url: string, size = 16): ExternalHyperlink {
+function linkRun(text: string, url: string, size = 18): ExternalHyperlink {
   return new ExternalHyperlink({
     link: url,
     children: [
@@ -88,7 +91,7 @@ function linkRun(text: string, url: string, size = 16): ExternalHyperlink {
         font: FONT_FAMILY,
         size,
         color: LINK_HEX,
-        underline: {},
+        underline: { type: UnderlineType.SINGLE },
       }),
     ],
   });
@@ -97,140 +100,183 @@ function linkRun(text: string, url: string, size = 16): ExternalHyperlink {
 function sectionHeading(title: string): Paragraph {
   return new Paragraph({
     keepNext: true,
-    spacing: { before: 180, after: 100 },
-    shading: { type: ShadingType.CLEAR, fill: "F1F5F9" },
-    border: {
-      left: { style: BorderStyle.SINGLE, size: 24, color: ACCENT_HEX, space: 6 },
-    },
-    children: [run(` ${title}`, { bold: true, size: 20, color: ACCENT_HEX })],
+    spacing: { before: 180, after: 80 },
+    children: [run(title, { bold: true, size: 21 })], // 10.5pt
   });
 }
 
-function tableHeaderCell(text: string, widthDxa: number): TableCell {
-  return new TableCell({
-    width: { size: widthDxa, type: WidthType.DXA },
-    shading: { type: ShadingType.CLEAR, fill: "E2E8F0" },
-    margins: CELL_MARGINS,
-    verticalAlign: VerticalAlign.CENTER,
-    borders: { top: TABLE_BORDER, bottom: TABLE_BORDER, left: TABLE_BORDER, right: TABLE_BORDER },
-    children: [
-      new Paragraph({
-        alignment: AlignmentType.LEFT,
-        children: [run(text, { bold: true, size: 16, color: "0F172A" })],
-      }),
-    ],
-  });
-}
-
-function bodyCell(children: Paragraph[], widthDxa: number): TableCell {
-  return new TableCell({
-    width: { size: widthDxa, type: WidthType.DXA },
-    margins: CELL_MARGINS,
-    verticalAlign: VerticalAlign.TOP,
-    borders: { top: LIGHT_BORDER, bottom: LIGHT_BORDER, left: LIGHT_BORDER, right: LIGHT_BORDER },
-    children,
-  });
-}
-
-function bulletParagraphs(items: readonly string[], size = 16): Paragraph[] {
+function plainLineParagraphs(items: readonly string[]): Paragraph[] {
   return items.map(
     (item) =>
       new Paragraph({
         alignment: AlignmentType.LEFT,
-        spacing: { after: 35, line: 265 },
-        children: [run(`・${item}`, { size })],
+        spacing: { after: 20, line: 270 },
+        children: [run(item, { size: 18 })],
       }),
   );
 }
 
-function buildProjectsTable(projects: readonly ProjectEntry[]): Table {
-  const rows: TableRow[] = [
-    new TableRow({
-      tableHeader: true,
-      cantSplit: true,
-      children: [
-        tableHeaderCell("期間", COL_PERIOD),
-        tableHeaderCell("プロダクト・取り組み概要", COL_MAIN),
-        tableHeaderCell("担当範囲", COL_SCOPE),
-        tableHeaderCell("環境・技術", COL_TECH),
-        tableHeaderCell("役割・体制", COL_ROLE),
-      ],
+function fiveColHeaderRow(): TableRow {
+  const headers: Array<{ label: string; width: number }> = [
+    { label: "担当期間", width: COL_PERIOD_W },
+    { label: "担当領域・概要", width: COL_MAIN_W },
+    { label: "担当業務", width: COL_SCOPE_W },
+    { label: "環境・言語", width: COL_TECH_W },
+    { label: "役割・規模", width: COL_ROLE_W },
+  ];
+
+  return new TableRow({
+    tableHeader: true,
+    cantSplit: true,
+    children: headers.map((col, idx) => {
+      const isFirst = idx === 0;
+      const isLast = idx === headers.length - 1;
+      return new TableCell({
+        width: { size: col.width, type: WidthType.DXA },
+        shading: { type: ShadingType.CLEAR, fill: "E6E6E6" },
+        verticalAlign: VerticalAlign.CENTER,
+        margins: { top: 60, bottom: 60, left: 70, right: 70 },
+        borders: {
+          top: SOLID_BLACK,
+          bottom: SOLID_BLACK,
+          left: isFirst ? SOLID_BLACK : DOTTED_BLACK,
+          right: isLast ? SOLID_BLACK : DOTTED_BLACK,
+        },
+        children: [
+          new Paragraph({
+            alignment: AlignmentType.CENTER,
+            children: [run(col.label, { bold: true, size: 18 })],
+          }),
+        ],
+      });
+    }),
+  });
+}
+
+function fiveColDataRow(options: {
+  periodLines: readonly [string, string, string];
+  mainParagraphs: Paragraph[];
+  scope: readonly string[];
+  techStack: readonly string[];
+  roleAndTeam: string;
+}): TableRow {
+  const roleParagraphs = options.roleAndTeam
+    .trim()
+    .split(/\n/)
+    .map(
+      (line) =>
+        new Paragraph({
+          alignment: AlignmentType.LEFT,
+          spacing: { after: 20, line: 270 },
+          children: [run(line.trim(), { size: 18 })],
+        }),
+    );
+
+  const periodParagraphs = options.periodLines.map(
+    (line) =>
+      new Paragraph({
+        alignment: AlignmentType.LEFT,
+        spacing: { after: 15, line: 260 },
+        children: [run(line, { size: 18 })],
+      }),
+  );
+
+  const cells: Array<{ width: number; children: Paragraph[] }> = [
+    { width: COL_PERIOD_W, children: periodParagraphs },
+    { width: COL_MAIN_W, children: options.mainParagraphs },
+    { width: COL_SCOPE_W, children: plainLineParagraphs(options.scope) },
+    { width: COL_TECH_W, children: plainLineParagraphs(options.techStack) },
+    { width: COL_ROLE_W, children: roleParagraphs },
+  ];
+
+  return new TableRow({
+    cantSplit: true,
+    children: cells.map((cell, idx) => {
+      const isFirst = idx === 0;
+      const isLast = idx === cells.length - 1;
+      return new TableCell({
+        width: { size: cell.width, type: WidthType.DXA },
+        verticalAlign: VerticalAlign.TOP,
+        margins: DETAIL_CELL_MARGINS,
+        borders: {
+          top: SOLID_BLACK,
+          bottom: SOLID_BLACK,
+          left: isFirst ? SOLID_BLACK : DOTTED_BLACK,
+          right: isLast ? SOLID_BLACK : DOTTED_BLACK,
+        },
+        children: cell.children,
+      });
+    }),
+  });
+}
+
+function buildMainDetailParagraphs(options: {
+  title: string;
+  overview: string;
+  topics: readonly { heading: string; body: string }[];
+  links?: readonly { label: string; url: string }[];
+}): Paragraph[] {
+  const paragraphs: Paragraph[] = [
+    new Paragraph({
+      spacing: { after: 55, line: 270 },
+      alignment: AlignmentType.LEFT,
+      children: [run(options.title, { bold: true, underline: true, size: 18 })],
+    }),
+    new Paragraph({
+      spacing: { after: 75, line: 275 },
+      alignment: AlignmentType.LEFT,
+      children: [run(options.overview, { size: 18 })],
     }),
   ];
 
-  for (const project of projects) {
-    const [startLine, endLine] = formatPeriodLines(project.period);
-    const mainParagraphs: Paragraph[] = [
+  for (const topic of options.topics) {
+    paragraphs.push(
       new Paragraph({
-        spacing: { after: 50 },
-        children: [run(project.title, { bold: true, size: 18, color: "0F172A" })],
+        spacing: { before: 45, after: 20, line: 270 },
+        alignment: AlignmentType.LEFT,
+        children: [run(`■${topic.heading}`, { bold: true, size: 18 })],
       }),
       new Paragraph({
-        spacing: { after: 60, line: 270 },
-        children: [run(project.summary, { size: 16 })],
-      }),
-      new Paragraph({
-        spacing: { before: 40, after: 25 },
-        children: [run("【設計・技術選定の判断】", { bold: true, size: 15, color: ACCENT_HEX })],
-      }),
-      ...bulletParagraphs(project.decisions, 16),
-    ];
-
-    if (project.qualityAndResults.length > 0) {
-      mainParagraphs.push(
-        new Paragraph({
-          spacing: { before: 50, after: 25 },
-          children: [run("【品質担保・成果】", { bold: true, size: 15, color: ACCENT_HEX })],
-        }),
-        ...bulletParagraphs(project.qualityAndResults, 16),
-      );
-    }
-
-    if (project.links.length > 0) {
-      for (const link of project.links) {
-        mainParagraphs.push(
-          new Paragraph({
-            spacing: { before: 40, after: 20 },
-            children: [
-              run(`${link.label}：`, { bold: true, size: 15, color: "334155" }),
-              linkRun(link.url, link.url, 15),
-            ],
-          }),
-        );
-      }
-    }
-
-    const roleParagraphs = project.roleAndTeam
-      .trim()
-      .split(/\n/)
-      .map(
-        (line) =>
-          new Paragraph({
-            alignment: AlignmentType.LEFT,
-            spacing: { after: 30, line: 265 },
-            children: [run(line.trim(), { size: 16 })],
-          }),
-      );
-
-    rows.push(
-      new TableRow({
-        cantSplit: true,
-        children: [
-          bodyCell(
-            [
-              new Paragraph({ alignment: AlignmentType.LEFT, children: [run(startLine, { size: 16, color: "334155" })] }),
-              new Paragraph({ alignment: AlignmentType.LEFT, children: [run(endLine, { size: 16, color: "334155" })] }),
-            ],
-            COL_PERIOD,
-          ),
-          bodyCell(mainParagraphs, COL_MAIN),
-          bodyCell(bulletParagraphs(project.scope, 16), COL_SCOPE),
-          bodyCell(bulletParagraphs(project.techStack, 16), COL_TECH),
-          bodyCell(roleParagraphs, COL_ROLE),
-        ],
+        spacing: { after: 55, line: 275 },
+        alignment: AlignmentType.LEFT,
+        children: [run(topic.body, { size: 18 })],
       }),
     );
   }
+
+  if (options.links && options.links.length > 0) {
+    for (const link of options.links) {
+      paragraphs.push(
+        new Paragraph({
+          spacing: { before: 35, after: 15 },
+          alignment: AlignmentType.LEFT,
+          children: [run(`${link.label}：`, { size: 17 }), linkRun(link.url, link.url, 17)],
+        }),
+      );
+    }
+  }
+
+  return paragraphs;
+}
+
+function buildProjectsTable(projects: readonly ProjectEntry[]): Table {
+  const rows: TableRow[] = [
+    fiveColHeaderRow(),
+    ...projects.map((project) =>
+      fiveColDataRow({
+        periodLines: formatPeriodLines(project.period),
+        mainParagraphs: buildMainDetailParagraphs({
+          title: project.title,
+          overview: project.overview,
+          topics: project.topics,
+          links: project.links,
+        }),
+        scope: project.scope,
+        techStack: project.techStack,
+        roleAndTeam: project.roleAndTeam,
+      }),
+    ),
+  ];
 
   return new Table({
     width: { size: CONTENT_WIDTH_DXA, type: WidthType.DXA },
@@ -239,126 +285,50 @@ function buildProjectsTable(projects: readonly ProjectEntry[]): Table {
   });
 }
 
-function buildExperienceBlocks(
-  experiences: readonly ExperienceEntry[],
-  isCareerChange: boolean,
-): (Paragraph | Table)[] {
-  const mainHeader = isCareerChange ? "業務内容・課題と成果" : "プロジェクト概要・課題と成果";
-  const scopeHeader = isCareerChange ? "担当範囲" : "担当工程";
-  const techHeader = isCareerChange ? "活用ツール・環境" : "環境・技術";
-
+function buildExperienceBlocks(experiences: readonly ExperienceEntry[]): (Paragraph | Table)[] {
   const elements: (Paragraph | Table)[] = [];
 
   for (const exp of experiences) {
-    const metaParts = [`雇用形態：${exp.employmentType}`];
-    if (exp.capital) metaParts.push(`資本金：${exp.capital}`);
-    if (exp.employees) metaParts.push(`従業員数：${exp.employees}`);
-
+    const companyHeading = `${exp.company}（${exp.employmentType}）　${formatPeriodInline(exp.period)}`;
     elements.push(
       new Paragraph({
         keepNext: true,
-        spacing: { before: 120, after: 40 },
-        shading: { type: ShadingType.CLEAR, fill: "F8FAFC" },
-        border: {
-          top: TABLE_BORDER,
-          left: TABLE_BORDER,
-          right: TABLE_BORDER,
-          bottom: LIGHT_BORDER,
-        },
-        children: [
-          run(` ${exp.company}`, { bold: true, size: 19, color: "0F172A" }),
-          run(`　（${formatPeriodInline(exp.period)}）`, { size: 16, color: "334155" }),
-        ],
+        spacing: { before: 120, after: 45 },
+        children: [run(companyHeading, { bold: true, underline: true, size: 20 })],
       }),
       new Paragraph({
         keepNext: true,
-        spacing: { after: 60 },
-        children: [
-          run(`事業内容：${exp.businessDescription} ／ ${metaParts.join(" ／ ")}`, {
-            size: 15,
-            color: MUTED_HEX,
-          }),
-        ],
+        spacing: { after: exp.workOverview ? 25 : 70, line: 270 },
+        children: [run(`【事業内容】${exp.businessDescription}`, { size: 18 })],
       }),
     );
 
-    const rows: TableRow[] = [
-      new TableRow({
-        tableHeader: true,
-        cantSplit: true,
-        children: [
-          tableHeaderCell("期間", COL_PERIOD),
-          tableHeaderCell(mainHeader, COL_MAIN),
-          tableHeaderCell(scopeHeader, COL_SCOPE),
-          tableHeaderCell(techHeader, COL_TECH),
-          tableHeaderCell("役割・体制", COL_ROLE),
-        ],
-      }),
-    ];
-
-    for (const eng of exp.engagements) {
-      const [startLine, endLine] = formatPeriodLines(eng.period);
-      const mainParagraphs: Paragraph[] = [
+    if (exp.workOverview) {
+      elements.push(
         new Paragraph({
-          spacing: { after: 50 },
-          children: [run(eng.title, { bold: true, size: 18, color: "0F172A" })],
-        }),
-        new Paragraph({
-          spacing: { after: 20 },
-          children: [run("【課題】", { bold: true, size: 15, color: ACCENT_HEX })],
-        }),
-        new Paragraph({
-          spacing: { after: 55, line: 270 },
-          children: [run(eng.challenge, { size: 16 })],
-        }),
-        new Paragraph({
-          spacing: { after: 20 },
-          children: [run("【取り組み・工夫】", { bold: true, size: 15, color: ACCENT_HEX })],
-        }),
-        ...bulletParagraphs(eng.actions, 16),
-      ];
-
-      if (eng.results.length > 0) {
-        mainParagraphs.push(
-          new Paragraph({
-            spacing: { before: 45, after: 20 },
-            children: [run("【成果】", { bold: true, size: 15, color: ACCENT_HEX })],
-          }),
-          ...bulletParagraphs(eng.results, 16),
-        );
-      }
-
-      const roleParagraphs = eng.roleAndTeam
-        .trim()
-        .split(/\n/)
-        .map(
-          (line) =>
-            new Paragraph({
-              alignment: AlignmentType.LEFT,
-              spacing: { after: 30, line: 265 },
-              children: [run(line.trim(), { size: 16 })],
-            }),
-        );
-
-      rows.push(
-        new TableRow({
-          cantSplit: true,
-          children: [
-            bodyCell(
-              [
-                new Paragraph({ alignment: AlignmentType.LEFT, children: [run(startLine, { size: 16, color: "334155" })] }),
-                new Paragraph({ alignment: AlignmentType.LEFT, children: [run(endLine, { size: 16, color: "334155" })] }),
-              ],
-              COL_PERIOD,
-            ),
-            bodyCell(mainParagraphs, COL_MAIN),
-            bodyCell(bulletParagraphs(eng.scope, 16), COL_SCOPE),
-            bodyCell(bulletParagraphs(eng.techStack, 16), COL_TECH),
-            bodyCell(roleParagraphs, COL_ROLE),
-          ],
+          keepNext: true,
+          spacing: { after: 70, line: 270 },
+          children: [run(`【業務内容】${exp.workOverview}`, { size: 18 })],
         }),
       );
     }
+
+    const rows: TableRow[] = [
+      fiveColHeaderRow(),
+      ...exp.engagements.map((eng) =>
+        fiveColDataRow({
+          periodLines: formatPeriodLines(eng.period),
+          mainParagraphs: buildMainDetailParagraphs({
+            title: eng.title,
+            overview: eng.overview,
+            topics: eng.topics,
+          }),
+          scope: eng.scope,
+          techStack: eng.techStack,
+          roleAndTeam: eng.roleAndTeam,
+        }),
+      ),
+    ];
 
     elements.push(
       new Table({
@@ -382,97 +352,81 @@ export async function renderCvDocx({ profile, version }: CvDocxOptions): Promise
   const isCareerChange = meta.mode === "career-change";
   const updatedFormatted = formatJapaneseDate(meta.updatedDate);
   const docTitle = `職務経歴書_${resolveFileNameLabel(profile)}_${version}`;
+  const overviewRows = resolveCareerOverviewRows(profile);
 
-  const headerTable = new Table({
-    width: { size: CONTENT_WIDTH_DXA, type: WidthType.DXA },
-    layout: TableLayoutType.FIXED,
-    rows: [
-      new TableRow({
-        children: [
-          new TableCell({
-            width: { size: 6800, type: WidthType.DXA },
-            borders: {
-              top: NO_BORDER,
-              left: NO_BORDER,
-              right: NO_BORDER,
-              bottom: { style: BorderStyle.SINGLE, size: 12, color: ACCENT_HEX },
-            },
-            children: [
-              new Paragraph({
-                children: [run("職務経歴書", { bold: true, size: 30, color: "0F172A" })],
-              }),
-              ...(cv.headline
-                ? [
-                    new Paragraph({
-                      spacing: { before: 40, after: 40 },
-                      children: [run(cv.headline, { size: 16, color: MUTED_HEX })],
-                    }),
-                  ]
-                : []),
-            ],
-          }),
-          new TableCell({
-            width: { size: CONTENT_WIDTH_DXA - 6800, type: WidthType.DXA },
-            verticalAlign: VerticalAlign.BOTTOM,
-            borders: {
-              top: NO_BORDER,
-              left: NO_BORDER,
-              right: NO_BORDER,
-              bottom: { style: BorderStyle.SINGLE, size: 12, color: ACCENT_HEX },
-            },
-            children: [
-              new Paragraph({
-                alignment: AlignmentType.RIGHT,
-                children: [run(`${updatedFormatted}現在`, { size: 16, color: "334155" })],
-              }),
-              new Paragraph({
-                alignment: AlignmentType.RIGHT,
-                spacing: { after: 40 },
-                children: [run(personal.fullName, { bold: true, size: 20, color: "0F172A" })],
-              }),
-            ],
-          }),
-        ],
-      }),
-    ],
-  });
+  const children: (Paragraph | Table)[] = [
+    new Paragraph({
+      alignment: AlignmentType.CENTER,
+      spacing: { after: 80 },
+      children: [run("職　務　経　歴　書", { bold: true, size: 28 })], // 14pt
+    }),
+    new Paragraph({
+      alignment: AlignmentType.RIGHT,
+      spacing: { after: 20 },
+      children: [run(`${updatedFormatted}現在`, { size: 20 })], // 10pt
+    }),
+    new Paragraph({
+      alignment: AlignmentType.RIGHT,
+      spacing: { after: 140 },
+      children: [run(`氏名：${personal.fullName}`, { size: 20 })], // 10pt
+    }),
+  ];
 
-  const children: (Paragraph | Table)[] = [headerTable];
-
-  if (personal.links.length > 0) {
-    const linkElements: (TextRun | ExternalHyperlink)[] = [];
-    personal.links.forEach((link, idx) => {
-      if (idx > 0) linkElements.push(run("　／　", { size: 15, color: MUTED_HEX }));
-      linkElements.push(run(`${link.label}：`, { bold: true, size: 15, color: "334155" }));
-      linkElements.push(linkRun(link.url, link.url, 15));
-    });
-    children.push(
-      new Paragraph({
-        spacing: { before: 80, after: 80 },
-        children: linkElements,
-      }),
-    );
-  }
-
-  // Summary
-  children.push(sectionHeading("職務要約"));
+  // ■職務概要
+  children.push(sectionHeading("■職務概要"));
   for (const para of splitParagraphs(cv.summary)) {
     children.push(
       new Paragraph({
-        spacing: { after: 80, line: 290 },
+        spacing: { after: 80, line: 285 },
         alignment: AlignmentType.LEFT,
-        children: [run(para, { size: 17 })],
+        children: [run(para, { size: 18 })],
       }),
     );
   }
 
-  // Skill Matrix
-  children.push(sectionHeading("技術スキル・開発環境"));
-  const skCat = 1750;
-  const skItems = 3250;
-  const skDur = 1450;
-  const skProf = CONTENT_WIDTH_DXA - skCat - skItems - skDur;
+  // ■職務経歴　概略（ヘッダー行なしの2列テーブル）
+  children.push(sectionHeading("■職務経歴　概略"));
+  children.push(
+    new Table({
+      width: { size: CONTENT_WIDTH_DXA, type: WidthType.DXA },
+      layout: TableLayoutType.FIXED,
+      rows: overviewRows.map(
+        (row) =>
+          new TableRow({
+            cantSplit: true,
+            children: [
+              new TableCell({
+                width: { size: OVERVIEW_PERIOD_W, type: WidthType.DXA },
+                margins: { top: 55, bottom: 55, left: 100, right: 100 },
+                verticalAlign: VerticalAlign.CENTER,
+                borders: {
+                  top: SOLID_BLACK,
+                  bottom: SOLID_BLACK,
+                  left: SOLID_BLACK,
+                  right: DOTTED_BLACK,
+                },
+                children: [new Paragraph({ children: [run(row.period, { size: 18 })] })],
+              }),
+              new TableCell({
+                width: { size: OVERVIEW_DESC_W, type: WidthType.DXA },
+                margins: { top: 55, bottom: 55, left: 100, right: 100 },
+                verticalAlign: VerticalAlign.CENTER,
+                borders: {
+                  top: SOLID_BLACK,
+                  bottom: SOLID_BLACK,
+                  left: DOTTED_BLACK,
+                  right: SOLID_BLACK,
+                },
+                children: [new Paragraph({ children: [run(row.description, { size: 18 })] })],
+              }),
+            ],
+          }),
+      ),
+    }),
+  );
 
+  // ■スキルレベル・経験年数（3列テーブル）
+  children.push(sectionHeading("■スキルレベル・経験年数"));
   children.push(
     new Table({
       width: { size: CONTENT_WIDTH_DXA, type: WidthType.DXA },
@@ -482,11 +436,30 @@ export async function renderCvDocx({ profile, version }: CvDocxOptions): Promise
           tableHeader: true,
           cantSplit: true,
           children: [
-            tableHeaderCell("カテゴリ", skCat),
-            tableHeaderCell("技術・ツール", skItems),
-            tableHeaderCell("学習・実務期間", skDur),
-            tableHeaderCell("できること・活用レベル", skProf),
-          ],
+            { label: "技術", width: SKILL_TECH_W },
+            { label: "経験年数", width: SKILL_YEARS_W },
+            { label: "スキルレベル", width: SKILL_LEVEL_W },
+          ].map(
+            (col) =>
+              new TableCell({
+                width: { size: col.width, type: WidthType.DXA },
+                shading: { type: ShadingType.CLEAR, fill: "E4E4E4" },
+                margins: SKILL_CELL_MARGINS,
+                verticalAlign: VerticalAlign.CENTER,
+                borders: {
+                  top: SOLID_BLACK,
+                  bottom: SOLID_BLACK,
+                  left: SOLID_BLACK,
+                  right: SOLID_BLACK,
+                },
+                children: [
+                  new Paragraph({
+                    alignment: AlignmentType.CENTER,
+                    children: [run(col.label, { bold: true, size: 18 })],
+                  }),
+                ],
+              }),
+          ),
         }),
         ...cv.skillMatrix.map(
           (skill) =>
@@ -494,15 +467,56 @@ export async function renderCvDocx({ profile, version }: CvDocxOptions): Promise
               cantSplit: true,
               children: [
                 new TableCell({
-                  width: { size: skCat, type: WidthType.DXA },
-                  shading: { type: ShadingType.CLEAR, fill: "F8FAFC" },
-                  margins: CELL_MARGINS,
-                  borders: { top: LIGHT_BORDER, bottom: LIGHT_BORDER, left: LIGHT_BORDER, right: LIGHT_BORDER },
-                  children: [new Paragraph({ children: [run(skill.category, { bold: true, size: 16, color: ACCENT_HEX })] })],
+                  width: { size: SKILL_TECH_W, type: WidthType.DXA },
+                  margins: SKILL_CELL_MARGINS,
+                  verticalAlign: VerticalAlign.CENTER,
+                  borders: {
+                    top: SOLID_BLACK,
+                    bottom: SOLID_BLACK,
+                    left: SOLID_BLACK,
+                    right: SOLID_BLACK,
+                  },
+                  children: [
+                    new Paragraph({
+                      alignment: AlignmentType.LEFT,
+                      children: [run(skill.tech, { size: 18 })],
+                    }),
+                  ],
                 }),
-                bodyCell([new Paragraph({ children: [run(skill.items, { size: 16 })] })], skItems),
-                bodyCell([new Paragraph({ children: [run(skill.duration, { size: 16 })] })], skDur),
-                bodyCell([new Paragraph({ children: [run(skill.proficiency, { size: 16 })] })], skProf),
+                new TableCell({
+                  width: { size: SKILL_YEARS_W, type: WidthType.DXA },
+                  margins: SKILL_CELL_MARGINS,
+                  verticalAlign: VerticalAlign.CENTER,
+                  borders: {
+                    top: SOLID_BLACK,
+                    bottom: SOLID_BLACK,
+                    left: SOLID_BLACK,
+                    right: SOLID_BLACK,
+                  },
+                  children: [
+                    new Paragraph({
+                      alignment: AlignmentType.CENTER,
+                      children: [run(skill.years, { size: 18 })],
+                    }),
+                  ],
+                }),
+                new TableCell({
+                  width: { size: SKILL_LEVEL_W, type: WidthType.DXA },
+                  margins: SKILL_CELL_MARGINS,
+                  verticalAlign: VerticalAlign.CENTER,
+                  borders: {
+                    top: SOLID_BLACK,
+                    bottom: SOLID_BLACK,
+                    left: SOLID_BLACK,
+                    right: SOLID_BLACK,
+                  },
+                  children: [
+                    new Paragraph({
+                      alignment: AlignmentType.LEFT,
+                      children: [run(skill.level, { size: 18 })],
+                    }),
+                  ],
+                }),
               ],
             }),
         ),
@@ -510,22 +524,17 @@ export async function renderCvDocx({ profile, version }: CvDocxOptions): Promise
     }),
   );
 
-  // Middle sections (Projects + Experiences ordered by mode)
+  // Page 2 start
+  children.push(new Paragraph({ children: [new PageBreak()] }));
+
   const projectElements: (Paragraph | Table)[] =
     cv.projects.length > 0
-      ? [
-          sectionHeading(
-            isCareerChange
-              ? "個人開発・ポートフォリオ・業務自動化プロジェクト"
-              : "個人開発・OSS・技術検証",
-          ),
-          buildProjectsTable(cv.projects),
-        ]
+      ? [sectionHeading("■個人開発・業務改善実績"), buildProjectsTable(cv.projects)]
       : [];
 
   const experienceElements: (Paragraph | Table)[] = [
-    sectionHeading(isCareerChange ? "職務経歴（実務経験）" : "職務経歴"),
-    ...buildExperienceBlocks(cv.experiences, isCareerChange),
+    sectionHeading(isCareerChange ? "■職務経歴" : "■開発経歴・部門運営"),
+    ...buildExperienceBlocks(cv.experiences),
   ];
 
   if (isCareerChange) {
@@ -534,61 +543,60 @@ export async function renderCvDocx({ profile, version }: CvDocxOptions): Promise
     children.push(...experienceElements, ...projectElements);
   }
 
-  // Self PR
-  children.push(sectionHeading("自己PR"));
-  for (const item of cv.selfPr) {
-    children.push(
-      new Paragraph({
-        keepNext: true,
-        spacing: { before: 80, after: 40 },
-        children: [run(`■ ${item.title}`, { bold: true, size: 18, color: "0F172A" })],
-      }),
-    );
-    for (const para of splitParagraphs(item.body)) {
+  // ■得意分野・経験
+  if (cv.strengths.length > 0) {
+    children.push(sectionHeading("■得意分野・経験"));
+    for (const item of cv.strengths) {
       children.push(
         new Paragraph({
-          spacing: { after: 70, line: 290 },
+          spacing: { after: 35, line: 280 },
           alignment: AlignmentType.LEFT,
-          children: [run(para, { size: 17 })],
+          children: [run(`・${item}`, { size: 18 })],
         }),
       );
     }
   }
 
-  // Outputs
-  if (cv.outputs.length > 0) {
-    children.push(sectionHeading("技術アウトプット・学習継続"));
-    for (const out of cv.outputs) {
-      const metaTag = [out.platform, out.date ? formatYearMonth(out.date) : null]
-        .filter(Boolean)
-        .join(" / ");
+  // ■自己PR
+  children.push(sectionHeading("■自己PR"));
+  for (const item of cv.selfPr) {
+    children.push(
+      new Paragraph({
+        keepNext: true,
+        spacing: { before: 70, after: 35 },
+        children: [run(item.title, { bold: true, underline: true, size: 18 })],
+      }),
+    );
+    for (const para of splitParagraphs(item.body)) {
       children.push(
         new Paragraph({
-          spacing: { after: out.note ? 20 : 60 },
-          children: [
-            run("・", { size: 17 }),
-            linkRun(out.title, out.url, 17),
-            run(`（${metaTag}）`, { size: 15, color: MUTED_HEX }),
-          ],
+          spacing: { after: 65, line: 280 },
+          alignment: AlignmentType.LEFT,
+          children: [run(para, { size: 18 })],
         }),
       );
-      if (out.note) {
-        children.push(
-          new Paragraph({
-            spacing: { after: 60 },
-            indent: { left: 220 },
-            children: [run(out.note, { size: 15, color: MUTED_HEX })],
-          }),
-        );
-      }
+    }
+  }
+
+  // ■登壇・技術記事 / ■技術記事・アウトプット
+  if (cv.outputs.length > 0) {
+    children.push(sectionHeading(isCareerChange ? "■技術記事・アウトプット" : "■登壇・技術記事"));
+    for (const out of cv.outputs) {
+      children.push(
+        new Paragraph({
+          spacing: { after: 40, line: 280 },
+          alignment: AlignmentType.LEFT,
+          children: [linkRun(out.title, out.url, 18)],
+        }),
+      );
     }
   }
 
   children.push(
     new Paragraph({
       alignment: AlignmentType.RIGHT,
-      spacing: { before: 160 },
-      children: [run("以上", { size: 17, color: "334155" })],
+      spacing: { before: 140 },
+      children: [run("以上", { size: 18 })],
     }),
   );
 
@@ -601,10 +609,10 @@ export async function renderCvDocx({ profile, version }: CvDocxOptions): Promise
           page: {
             size: { width: PAGE_WIDTH_DXA, height: PAGE_HEIGHT_DXA },
             margin: {
-              top: MARGIN_DXA,
-              bottom: MARGIN_DXA,
-              left: MARGIN_DXA,
-              right: MARGIN_DXA,
+              top: MARGIN_TB_DXA,
+              bottom: MARGIN_TB_DXA,
+              left: MARGIN_LR_DXA,
+              right: MARGIN_LR_DXA,
             },
           },
         },

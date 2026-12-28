@@ -14,7 +14,6 @@ describe("bundled example PDFs, PNG previews, and README links", () => {
 
   const expectedImages = [
     "docs/examples/images/career-change-resume-p1.png",
-    "docs/examples/images/career-change-resume-p2.png",
     "docs/examples/images/career-change-cv-p1.png",
     "docs/examples/images/career-change-cv-p2.png",
     "docs/examples/images/career-change-cv-p3.png",
@@ -44,12 +43,11 @@ describe("bundled example PDFs, PNG previews, and README links", () => {
 
   it("ensures all docs/examples/ links in README.md resolve to existing files", async () => {
     const readme = await readFile(path.join(projectRoot, "README.md"), "utf8");
-    const matches = [...readme.matchAll(/\(\.\/(docs\/examples\/[^)]+)\)/g)];
-    expect(matches.length).toBeGreaterThanOrEqual(expectedPdfs.length + expectedImages.length);
+    const matches = [...readme.matchAll(/\.\/(docs\/examples\/[^)"'\s]+)/g)];
+    const uniquePaths = new Set(matches.map((m) => m[1]).filter(Boolean));
+    expect(uniquePaths.size).toBeGreaterThanOrEqual(expectedPdfs.length + expectedImages.length);
 
-    for (const match of matches) {
-      const relPath = match[1];
-      expect(relPath).toBeTruthy();
+    for (const relPath of uniquePaths) {
       const info = await stat(path.join(projectRoot, relPath!));
       expect(info.isFile()).toBe(true);
     }

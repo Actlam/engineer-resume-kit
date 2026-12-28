@@ -2,7 +2,7 @@ import {
   formatJapaneseDate,
   formatPeriodInline,
   formatPeriodLines,
-  formatYearMonth,
+  resolveCareerOverviewRows,
   resolveFileNameLabel,
   type ExperienceEntry,
   type Profile,
@@ -15,65 +15,53 @@ export interface CvRenderOptions {
   readonly version: string;
 }
 
-function renderProjectsSection(projects: readonly ProjectEntry[], isCareerChange: boolean): string {
+function renderPlainLines(items: readonly string[]): string {
+  return items.map((item) => `<div>${escapeHtml(item)}</div>`).join("");
+}
+
+function renderProjectsSection(projects: readonly ProjectEntry[]): string {
   if (projects.length === 0) return "";
-  const heading = isCareerChange
-    ? "個人開発・ポートフォリオ・業務自動化プロジェクト"
-    : "個人開発・OSS・技術検証";
 
   const rowsHtml = projects
     .map((project) => {
-      const [startLine, endLine] = formatPeriodLines(project.period);
+      const [startLine, tildeLine, endLine] = formatPeriodLines(project.period);
+
+      const topicsHtml = project.topics
+        .map(
+          (topic) => `<div class="topic-block">
+              <div class="topic-heading">■${escapeHtml(topic.heading)}</div>
+              <p class="topic-body">${escapeHtml(topic.body)}</p>
+            </div>`,
+        )
+        .join("");
+
       const linksHtml =
         project.links.length > 0
           ? `<div class="cell-links">${project.links
               .map(
                 (link) =>
-                  `<div class="link-row"><span class="link-label">${escapeHtml(link.label)}：</span><a href="${escapeHtml(link.url)}">${escapeHtml(link.url)}</a></div>`,
+                  `<div>${escapeHtml(link.label)}：<a href="${escapeHtml(link.url)}">${escapeHtml(link.url)}</a></div>`,
               )
               .join("")}</div>`
           : "";
 
-      const decisionsHtml =
-        project.decisions.length > 0
-          ? `<div class="sub-block"><div class="sub-label">設計・技術選定の判断</div><ul class="compact-list">${project.decisions
-              .map((item) => `<li>${escapeHtml(item)}</li>`)
-              .join("")}</ul></div>`
-          : "";
-
-      const resultsHtml =
-        project.qualityAndResults.length > 0
-          ? `<div class="sub-block"><div class="sub-label">品質担保・成果</div><ul class="compact-list">${project.qualityAndResults
-              .map((item) => `<li>${escapeHtml(item)}</li>`)
-              .join("")}</ul></div>`
-          : "";
-
-      const scopeHtml = `<ul class="plain-list">${project.scope
-        .map((item) => `<li>${escapeHtml(item)}</li>`)
-        .join("")}</ul>`;
-
-      const techHtml = `<ul class="tech-list">${project.techStack
-        .map((item) => `<li>${escapeHtml(item)}</li>`)
-        .join("")}</ul>`;
-
       return `<tr>
-          <td class="col-period">${escapeHtml(startLine)}<br>${escapeHtml(endLine)}</td>
+          <td class="col-period">${escapeHtml(startLine)}<br>${escapeHtml(tildeLine)}<br>${escapeHtml(endLine)}</td>
           <td class="col-main">
             <div class="item-title">${escapeHtml(project.title)}</div>
-            <p class="item-summary">${escapeHtml(project.summary)}</p>
-            ${decisionsHtml}
-            ${resultsHtml}
+            <p class="item-overview">${escapeHtml(project.overview)}</p>
+            ${topicsHtml}
             ${linksHtml}
           </td>
-          <td class="col-scope">${scopeHtml}</td>
-          <td class="col-tech">${techHtml}</td>
+          <td class="col-scope">${renderPlainLines(project.scope)}</td>
+          <td class="col-tech">${renderPlainLines(project.techStack)}</td>
           <td class="col-role">${renderLinesWithBr(project.roleAndTeam)}</td>
         </tr>`;
     })
     .join("\n");
 
   return `<section class="cv-section">
-      <h2>${escapeHtml(heading)}</h2>
+      <h2>■個人開発・業務改善実績</h2>
       <table class="five-col-table">
         <colgroup>
           <col class="col-period" />
@@ -84,11 +72,11 @@ function renderProjectsSection(projects: readonly ProjectEntry[], isCareerChange
         </colgroup>
         <thead>
           <tr>
-            <th class="col-period">期間</th>
-            <th class="col-main">プロダクト・取り組み概要</th>
-            <th class="col-scope">担当範囲</th>
-            <th class="col-tech">環境・技術</th>
-            <th class="col-role">役割・体制</th>
+            <th>担当期間</th>
+            <th>担当領域・概要</th>
+            <th>担当業務</th>
+            <th>環境・言語</th>
+            <th>役割・規模</th>
           </tr>
         </thead>
         <tbody>
@@ -102,52 +90,47 @@ function renderExperiencesSection(
   experiences: readonly ExperienceEntry[],
   isCareerChange: boolean,
 ): string {
-  const sectionTitle = isCareerChange ? "職務経歴（実務経験）" : "職務経歴";
-  const mainColHeader = isCareerChange ? "業務内容・課題と成果" : "プロジェクト概要・課題と成果";
-  const scopeColHeader = isCareerChange ? "担当範囲" : "担当工程";
-  const techColHeader = isCareerChange ? "活用ツール・環境" : "環境・技術";
+  const sectionHeading = isCareerChange ? "■職務経歴" : "■開発経歴・部門運営";
 
-  const blocks = experiences
+  const blocksHtml = experiences
     .map((exp) => {
-      const metaParts = [`雇用形態：${exp.employmentType}`];
-      if (exp.capital) metaParts.push(`資本金：${exp.capital}`);
-      if (exp.employees) metaParts.push(`従業員数：${exp.employees}`);
+      const companyTitle = `${exp.company}（${exp.employmentType}）　${formatPeriodInline(exp.period)}`;
+      const workLineHtml = exp.workOverview
+        ? `<div class="company-desc">【業務内容】${escapeHtml(exp.workOverview)}</div>`
+        : "";
 
       const rowsHtml = exp.engagements
         .map((eng) => {
-          const [startLine, endLine] = formatPeriodLines(eng.period);
-          const actionsHtml = `<div class="sub-block"><div class="sub-label">取り組み・工夫</div><ul class="compact-list">${eng.actions
-            .map((a) => `<li>${escapeHtml(a)}</li>`)
-            .join("")}</ul></div>`;
-          const resultsHtml =
-            eng.results.length > 0
-              ? `<div class="sub-block"><div class="sub-label">成果</div><ul class="compact-list">${eng.results
-                  .map((r) => `<li>${escapeHtml(r)}</li>`)
-                  .join("")}</ul></div>`
-              : "";
-          const scopeHtml = `<ul class="plain-list">${eng.scope
-            .map((s) => `<li>${escapeHtml(s)}</li>`)
-            .join("")}</ul>`;
-          const techHtml = `<ul class="tech-list">${eng.techStack
-            .map((t) => `<li>${escapeHtml(t)}</li>`)
-            .join("")}</ul>`;
+          const [startLine, tildeLine, endLine] = formatPeriodLines(eng.period);
+          const topicsHtml = eng.topics
+            .map(
+              (topic) => `<div class="topic-block">
+                  <div class="topic-heading">■${escapeHtml(topic.heading)}</div>
+                  <p class="topic-body">${escapeHtml(topic.body)}</p>
+                </div>`,
+            )
+            .join("");
 
           return `<tr>
-              <td class="col-period">${escapeHtml(startLine)}<br>${escapeHtml(endLine)}</td>
+              <td class="col-period">${escapeHtml(startLine)}<br>${escapeHtml(tildeLine)}<br>${escapeHtml(endLine)}</td>
               <td class="col-main">
                 <div class="item-title">${escapeHtml(eng.title)}</div>
-                <div class="sub-block"><div class="sub-label">課題</div><p class="item-summary">${escapeHtml(eng.challenge)}</p></div>
-                ${actionsHtml}
-                ${resultsHtml}
+                <p class="item-overview">${escapeHtml(eng.overview)}</p>
+                ${topicsHtml}
               </td>
-              <td class="col-scope">${scopeHtml}</td>
-              <td class="col-tech">${techHtml}</td>
+              <td class="col-scope">${renderPlainLines(eng.scope)}</td>
+              <td class="col-tech">${renderPlainLines(eng.techStack)}</td>
               <td class="col-role">${renderLinesWithBr(eng.roleAndTeam)}</td>
             </tr>`;
         })
         .join("\n");
 
       return `<div class="company-block">
+          <div class="company-header-group">
+            <div class="company-heading">${escapeHtml(companyTitle)}</div>
+            <div class="company-desc">【事業内容】${escapeHtml(exp.businessDescription)}</div>
+            ${workLineHtml}
+          </div>
           <table class="five-col-table">
             <colgroup>
               <col class="col-period" />
@@ -157,21 +140,12 @@ function renderExperiencesSection(
               <col class="col-role" />
             </colgroup>
             <thead>
-              <tr class="company-banner-row">
-                <th colspan="5" class="company-banner-cell">
-                  <div class="company-title-row">
-                    <span class="company-name">${escapeHtml(exp.company)}</span>
-                    <span class="company-period">${escapeHtml(formatPeriodInline(exp.period))}</span>
-                  </div>
-                  <div class="company-meta">事業内容：${escapeHtml(exp.businessDescription)} ／ ${escapeHtml(metaParts.join(" ／ "))}</div>
-                </th>
-              </tr>
               <tr>
-                <th class="col-period">期間</th>
-                <th class="col-main">${escapeHtml(mainColHeader)}</th>
-                <th class="col-scope">${escapeHtml(scopeColHeader)}</th>
-                <th class="col-tech">${escapeHtml(techColHeader)}</th>
-                <th class="col-role">役割・体制</th>
+                <th>担当期間</th>
+                <th>担当領域・概要</th>
+                <th>担当業務</th>
+                <th>環境・言語</th>
+                <th>役割・規模</th>
               </tr>
             </thead>
             <tbody>
@@ -183,8 +157,8 @@ function renderExperiencesSection(
     .join("\n");
 
   return `<section class="cv-section">
-      <h2>${escapeHtml(sectionTitle)}</h2>
-      ${blocks}
+      <h2>${escapeHtml(sectionHeading)}</h2>
+      ${blocksHtml}
     </section>`;
 }
 
@@ -193,43 +167,52 @@ export function renderCvHtml({ profile, version }: CvRenderOptions): string {
   const isCareerChange = meta.mode === "career-change";
   const updatedFormatted = formatJapaneseDate(meta.updatedDate);
   const docTitle = `職務経歴書_${resolveFileNameLabel(profile)}_${version}`;
-
-  const personalLinksHtml =
-    personal.links.length > 0
-      ? `<div class="header-links">${personal.links
-          .map(
-            (link) =>
-              `<span class="header-link-item"><span class="header-link-label">${escapeHtml(link.label)}：</span><a href="${escapeHtml(link.url)}">${escapeHtml(link.url)}</a></span>`,
-          )
-          .join("")}</div>`
-      : "";
+  const overviewRows = resolveCareerOverviewRows(profile);
 
   const summaryHtml = splitParagraphs(cv.summary)
     .map((p) => `<p>${escapeHtml(p)}</p>`)
     .join("");
 
-  const skillRowsHtml = cv.skillMatrix
+  const overviewRowsHtml = overviewRows
     .map(
       (row) => `<tr>
-          <td class="skill-cat">${escapeHtml(row.category)}</td>
-          <td class="skill-items">${escapeHtml(row.items)}</td>
-          <td class="skill-dur">${escapeHtml(row.duration)}</td>
-          <td class="skill-prof">${escapeHtml(row.proficiency)}</td>
+          <td class="overview-period">${escapeHtml(row.period)}</td>
+          <td class="overview-desc">${escapeHtml(row.description)}</td>
         </tr>`,
     )
     .join("\n");
 
-  const projectsHtml = renderProjectsSection(cv.projects, isCareerChange);
+  const skillRowsHtml = cv.skillMatrix
+    .map(
+      (row) => `<tr>
+          <td class="skill-tech">${escapeHtml(row.tech)}</td>
+          <td class="skill-years">${escapeHtml(row.years)}</td>
+          <td class="skill-level">${escapeHtml(row.level)}</td>
+        </tr>`,
+    )
+    .join("\n");
+
+  const projectsHtml = renderProjectsSection(cv.projects);
   const experiencesHtml = renderExperiencesSection(cv.experiences, isCareerChange);
 
-  const orderedMiddleSections = isCareerChange
+  const orderedDetailSections = isCareerChange
     ? `${projectsHtml}\n${experiencesHtml}`
     : `${experiencesHtml}\n${projectsHtml}`;
+
+  const strengthsHtml =
+    cv.strengths.length > 0
+      ? `<section class="cv-section">
+      <h2>■得意分野・経験</h2>
+      <div class="strengths-list">
+        ${cv.strengths.map((item) => `<div class="strength-item">・${escapeHtml(item)}</div>`).join("\n        ")}
+      </div>
+    </section>`
+      : "";
 
   const selfPrHtml = cv.selfPr
     .map(
       (item) => `<div class="self-pr-item">
-          <h3>■ ${escapeHtml(item.title)}</h3>
+          <div class="self-pr-title">${escapeHtml(item.title)}</div>
           ${splitParagraphs(item.body)
             .map((p) => `<p>${escapeHtml(p)}</p>`)
             .join("")}
@@ -237,27 +220,19 @@ export function renderCvHtml({ profile, version }: CvRenderOptions): string {
     )
     .join("\n");
 
+  const outputsHeading = isCareerChange ? "■技術記事・アウトプット" : "■登壇・技術記事";
   const outputsHtml =
     cv.outputs.length > 0
       ? `<section class="cv-section">
-      <h2>技術アウトプット・学習継続</h2>
-      <ul class="output-list">
+      <h2>${escapeHtml(outputsHeading)}</h2>
+      <div class="output-links">
         ${cv.outputs
-          .map((item) => {
-            const metaTag = [item.platform, item.date ? formatYearMonth(item.date) : null]
-              .filter(Boolean)
-              .join(" / ");
-            const notePart = item.note ? `<div class="output-note">${escapeHtml(item.note)}</div>` : "";
-            return `<li class="output-item">
-              <div class="output-head">
-                <a href="${escapeHtml(item.url)}">${escapeHtml(item.title)}</a>
-                <span class="output-meta">（${escapeHtml(metaTag)}）</span>
-              </div>
-              ${notePart}
-            </li>`;
-          })
+          .map(
+            (item) =>
+              `<div class="output-link-row"><a href="${escapeHtml(item.url)}">${escapeHtml(item.title)}</a></div>`,
+          )
           .join("\n        ")}
-      </ul>
+      </div>
     </section>`
       : "";
 
@@ -269,7 +244,7 @@ export function renderCvHtml({ profile, version }: CvRenderOptions): string {
   <style>
     @page {
       size: A4 portrait;
-      margin: 11mm 11.5mm 11.5mm 11.5mm;
+      margin: 18mm 17.5mm 18mm 17.5mm;
     }
 
     * {
@@ -279,92 +254,60 @@ export function renderCvHtml({ profile, version }: CvRenderOptions): string {
     html, body {
       margin: 0;
       padding: 0;
-      color: #1e293b;
-      font-family: "Hiragino Kaku Gothic ProN", "Hiragino Sans", "Yu Gothic", "Meiryo", "Noto Sans CJK JP", "Noto Sans JP", sans-serif;
-      font-size: 8.4pt;
-      line-height: 1.44;
+      color: #000000;
+      background: #ffffff;
+      font-family: "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Noto Sans JP", "Noto Sans CJK JP", sans-serif;
+      font-size: 9pt;
+      line-height: 1.38;
       -webkit-print-color-adjust: exact;
       print-color-adjust: exact;
     }
 
     a {
-      color: #1d4ed8;
+      color: #1f4e79;
       text-decoration: underline;
       text-underline-offset: 2px;
       word-break: break-all;
     }
 
-    .doc-header {
-      border-bottom: 2px solid #1e3a5f;
-      padding-bottom: 2.2mm;
-      margin-bottom: 3.6mm;
-    }
-
-    .doc-header-top {
-      display: flex;
-      justify-content: space-between;
-      align-items: flex-end;
-      gap: 4mm;
-    }
-
     .doc-title {
-      font-size: 14.5pt;
+      text-align: center;
+      font-size: 14pt;
       font-weight: 700;
-      letter-spacing: 0.25em;
-      color: #0f172a;
-      margin: 0;
-    }
-
-    .doc-headline {
-      font-size: 8.2pt;
-      color: #475569;
-      margin-top: 0.8mm;
+      color: #000000;
+      margin: 0 0 2.5mm 0;
+      line-height: 1.3;
     }
 
     .doc-meta-right {
       text-align: right;
-      font-size: 8.2pt;
-      line-height: 1.4;
-      flex-shrink: 0;
-    }
-
-    .doc-author {
       font-size: 10pt;
-      font-weight: 700;
-      color: #0f172a;
-    }
-
-    .header-links {
-      margin-top: 1.6mm;
-      display: flex;
-      flex-wrap: wrap;
-      gap: 1mm 4.5mm;
-      font-size: 7.8pt;
-    }
-
-    .header-link-label {
-      font-weight: 600;
-      color: #334155;
+      font-weight: 400;
+      color: #000000;
+      line-height: 1.5;
+      margin-bottom: 5mm;
     }
 
     .cv-section {
-      margin-bottom: 3.8mm;
+      margin-bottom: 4.2mm;
     }
 
     h2 {
-      font-size: 9.6pt;
+      font-size: 10.5pt;
       font-weight: 700;
-      color: #1e3a5f;
-      background: #f1f5f9;
-      border-left: 3.5px solid #1e3a5f;
-      padding: 1.1mm 2.4mm;
-      margin: 0 0 2mm 0;
+      color: #000000;
+      margin: 0 0 1.8mm 0;
+      padding: 0;
+      background: none;
+      border: none;
       break-after: avoid;
       page-break-after: avoid;
     }
 
     .summary-box p {
-      margin: 0 0 1.4mm 0;
+      margin: 0 0 2.2mm 0;
+      font-size: 9pt;
+      line-height: 1.48;
       text-align: left;
     }
 
@@ -372,12 +315,40 @@ export function renderCvHtml({ profile, version }: CvRenderOptions): string {
       margin-bottom: 0;
     }
 
-    /* Skill Matrix */
+    /* ■職務経歴　概略（ヘッダー行なしの2列テーブル） */
+    .overview-table {
+      width: 100%;
+      border-collapse: collapse;
+      table-layout: fixed;
+      border: 0.5pt solid #000000;
+    }
+
+    .overview-table td {
+      padding: 3pt 5.5pt;
+      font-size: 9pt;
+      line-height: 1.4;
+      color: #000000;
+      vertical-align: middle;
+      border-top: 0.5pt solid #000000;
+      border-bottom: 0.5pt solid #000000;
+      text-align: left;
+    }
+
+    .overview-period {
+      width: 42.5%;
+      border-right: 0.5pt dotted #000000;
+    }
+
+    .overview-desc {
+      width: 57.5%;
+    }
+
+    /* ■スキルレベル・経験年数（3列テーブル） */
     .skill-table {
       width: 100%;
       border-collapse: collapse;
       table-layout: fixed;
-      border: 0.9px solid #94a3b8;
+      border: 0.5pt solid #000000;
     }
 
     .skill-table thead {
@@ -385,22 +356,22 @@ export function renderCvHtml({ profile, version }: CvRenderOptions): string {
     }
 
     .skill-table th {
-      background: #e2e8f0;
-      color: #0f172a;
-      border: 0.7px solid #94a3b8;
-      padding: 1.2mm 2mm;
-      font-size: 8pt;
+      background: #e4e4e4;
+      color: #000000;
+      font-size: 9pt;
       font-weight: 700;
-      text-align: left;
+      text-align: center;
+      padding: 2.8pt 5pt;
+      border: 0.5pt solid #000000;
     }
 
     .skill-table td {
-      border: 0.7px solid #cbd5e1;
-      padding: 1.2mm 2mm;
-      font-size: 8pt;
+      font-size: 9pt;
       line-height: 1.38;
-      vertical-align: top;
-      text-align: left;
+      color: #000000;
+      padding: 2.5pt 5pt;
+      border: 0.5pt solid #000000;
+      vertical-align: middle;
       overflow-wrap: break-word;
     }
 
@@ -409,77 +380,67 @@ export function renderCvHtml({ profile, version }: CvRenderOptions): string {
       page-break-inside: avoid;
     }
 
-    .skill-cat {
-      width: 19.5%;
-      font-weight: 700;
-      background: #f8fafc;
-      color: #1e3a5f;
+    .skill-tech {
+      width: 29.0%;
+      text-align: left;
     }
 
-    .skill-items {
-      width: 29.5%;
-      font-size: 8pt;
-    }
-
-    .skill-dur {
-      width: 12.5%;
+    .skill-years {
+      width: 19.1%;
+      text-align: center;
       white-space: nowrap;
     }
 
-    .skill-prof {
-      width: 38.5%;
+    .skill-level {
+      width: 51.9%;
+      text-align: left;
     }
 
-    /* Company Header inside table thead so it never orphans or splits */
+    /* Page 2 starts cleanly from detailed career tables */
+    .page-break-before {
+      page-break-before: always;
+      break-before: page;
+    }
+
+    /* Company heading outside 5-col table */
     .company-block {
-      margin-bottom: 3.5mm;
+      margin-bottom: 5.5mm;
     }
 
     .company-block:last-child {
       margin-bottom: 0;
     }
 
-    .five-col-table th.company-banner-cell {
-      background: #f8fafc;
-      border: 0.7px solid #94a3b8;
-      padding: 1.4mm 2.4mm;
-      font-weight: 400;
-      text-align: left;
+    .company-header-group {
+      margin-bottom: 2mm;
+      break-inside: avoid;
+      page-break-inside: avoid;
+      break-after: avoid;
+      page-break-after: avoid;
     }
 
-    .company-title-row {
-      display: flex;
-      justify-content: space-between;
-      align-items: baseline;
-      gap: 3mm;
-    }
-
-    .company-name {
-      font-size: 9.4pt;
+    .company-heading {
+      font-size: 10pt;
       font-weight: 700;
-      color: #0f172a;
+      color: #000000;
+      text-decoration: underline;
+      text-underline-offset: 2px;
+      margin: 0 0 1.2mm 0;
     }
 
-    .company-period {
-      font-size: 8.1pt;
-      font-weight: 600;
-      color: #334155;
-      white-space: nowrap;
+    .company-desc {
+      font-size: 9pt;
+      line-height: 1.4;
+      color: #000000;
+      margin: 0 0 0.6mm 0;
     }
 
-    .company-meta {
-      font-size: 7.7pt;
-      color: #475569;
-      margin-top: 0.6mm;
-      font-weight: 400;
-    }
-
-    /* 5-Column Tables */
+    /* 5-Column Tables: solid outer & horizontal, dotted vertical */
     .five-col-table {
       width: 100%;
       border-collapse: collapse;
       table-layout: fixed;
-      border: 0.9px solid #94a3b8;
+      border: 0.5pt solid #000000;
     }
 
     .five-col-table thead {
@@ -487,22 +448,49 @@ export function renderCvHtml({ profile, version }: CvRenderOptions): string {
     }
 
     .five-col-table th {
-      background: #e2e8f0;
-      color: #0f172a;
-      border: 0.7px solid #94a3b8;
-      padding: 1.1mm 1.6mm;
-      font-size: 7.9pt;
+      background: #e6e6e6;
+      color: #000000;
+      font-size: 9pt;
       font-weight: 700;
-      text-align: left;
+      text-align: center;
+      padding: 3pt 4pt;
+      border-top: 0.5pt solid #000000;
+      border-bottom: 0.5pt solid #000000;
+      border-left: 0.5pt dotted #000000;
+      border-right: 0.5pt dotted #000000;
+    }
+
+    .five-col-table th:first-child {
+      border-left: 0.5pt solid #000000;
+    }
+
+    .five-col-table th:last-child {
+      border-right: 0.5pt solid #000000;
     }
 
     .five-col-table td {
-      border: 0.7px solid #cbd5e1;
-      padding: 1.6mm 1.8mm;
+      font-size: 9pt;
+      line-height: 1.36;
+      color: #000000;
+      padding: 3.2pt 4pt;
       vertical-align: top;
       text-align: left;
       overflow-wrap: break-word;
       word-break: normal;
+      border-top: 0.5pt solid #000000;
+      border-bottom: 0.5pt solid #000000;
+      border-left: 0.5pt dotted #000000;
+      border-right: 0.5pt dotted #000000;
+    }
+
+    .five-col-table td:first-child {
+      border-left: 0.5pt solid #000000;
+      padding-left: 3pt;
+      padding-right: 2.5pt;
+    }
+
+    .five-col-table td:last-child {
+      border-right: 0.5pt solid #000000;
     }
 
     .five-col-table tr {
@@ -511,133 +499,82 @@ export function renderCvHtml({ profile, version }: CvRenderOptions): string {
     }
 
     .col-period {
-      width: 10.5%;
-      font-size: 7.9pt;
-      line-height: 1.38;
-      color: #334155;
+      width: 12.6%;
       text-align: left;
+      font-size: 8.5pt;
       white-space: nowrap;
     }
 
     .col-main {
-      width: 43.2%;
-      font-size: 8.1pt;
-      line-height: 1.42;
+      width: 44.7%;
       text-align: left;
+      font-size: 9pt;
     }
 
     .col-scope {
-      width: 14.5%;
-      font-size: 7.9pt;
-      line-height: 1.38;
+      width: 11.3%;
       text-align: left;
+      font-size: 9pt;
     }
 
-    /* Fixed consistent font size in 環境・技術 column regardless of content length */
     .col-tech {
-      width: 18%;
-      font-size: 7.9pt;
-      line-height: 1.38;
+      width: 15.7%;
       text-align: left;
+      font-size: 9pt;
     }
 
-    /* Narrow role column strictly left-aligned to prevent stretched letter spacing */
     .col-role {
-      width: 13.8%;
-      font-size: 7.9pt;
-      line-height: 1.38;
+      width: 15.7%;
       text-align: left;
+      font-size: 9pt;
     }
 
     .item-title {
-      font-size: 8.6pt;
+      font-size: 9pt;
       font-weight: 700;
-      color: #0f172a;
-      margin-bottom: 0.9mm;
+      text-decoration: underline;
+      text-underline-offset: 2px;
+      margin: 0 0 1.1mm 0;
     }
 
-    .item-summary {
-      margin: 0 0 1mm 0;
-    }
-
-    .sub-block {
-      margin-top: 1mm;
-    }
-
-    .sub-label {
-      font-size: 7.6pt;
-      font-weight: 700;
-      color: #1e3a5f;
-      margin-bottom: 0.4mm;
-    }
-
-    .compact-list {
-      margin: 0;
-      padding-left: 3.4mm;
-    }
-
-    .compact-list li {
-      margin-bottom: 0.5mm;
-    }
-
-    .compact-list li:last-child {
-      margin-bottom: 0;
-    }
-
-    .plain-list,
-    .tech-list {
-      margin: 0;
-      padding: 0;
-      list-style: none;
-    }
-
-    .plain-list li,
-    .tech-list li {
-      font-size: 7.9pt;
-      line-height: 1.38;
-      margin-bottom: 0.45mm;
+    .item-overview {
+      margin: 0 0 1.4mm 0;
       text-align: left;
     }
 
-    .plain-list li::before {
-      content: "・";
-      color: #64748b;
+    .topic-block {
+      margin-top: 1.3mm;
     }
 
-    .tech-list li::before {
-      content: "・";
-      color: #64748b;
+    .topic-heading {
+      font-size: 9pt;
+      font-weight: 700;
+      margin: 0 0 0.4mm 0;
     }
 
-    .plain-list li:last-child,
-    .tech-list li:last-child {
-      margin-bottom: 0;
+    .topic-body {
+      margin: 0;
+      text-align: left;
     }
 
     .cell-links {
-      margin-top: 1.3mm;
-      padding-top: 1mm;
-      border-top: 0.6px dashed #cbd5e1;
-      font-size: 7.5pt;
-      line-height: 1.35;
+      margin-top: 1.4mm;
+      font-size: 8.4pt;
+      line-height: 1.34;
     }
 
-    .link-row {
-      margin-bottom: 0.4mm;
+    /* Trailing 3 sections */
+    .strengths-list {
+      font-size: 9pt;
+      line-height: 1.42;
     }
 
-    .link-row:last-child {
-      margin-bottom: 0;
+    .strength-item {
+      margin-bottom: 0.5mm;
     }
 
-    .link-label {
-      font-weight: 600;
-      color: #334155;
-    }
-
-    /* Self PR */
     .self-pr-item {
-      margin-bottom: 2.5mm;
+      margin-bottom: 2.2mm;
       break-inside: avoid;
       page-break-inside: avoid;
     }
@@ -646,15 +583,18 @@ export function renderCvHtml({ profile, version }: CvRenderOptions): string {
       margin-bottom: 0;
     }
 
-    .self-pr-item h3 {
-      font-size: 8.8pt;
+    .self-pr-title {
+      font-size: 9pt;
       font-weight: 700;
-      color: #0f172a;
-      margin: 0 0 0.8mm 0;
+      text-decoration: underline;
+      text-underline-offset: 2px;
+      margin: 0 0 0.7mm 0;
     }
 
     .self-pr-item p {
-      margin: 0 0 1.2mm 0;
+      margin: 0 0 1mm 0;
+      font-size: 9pt;
+      line-height: 1.4;
       text-align: left;
     }
 
@@ -662,98 +602,85 @@ export function renderCvHtml({ profile, version }: CvRenderOptions): string {
       margin-bottom: 0;
     }
 
-    /* Outputs */
-    .output-list {
-      margin: 0;
-      padding-left: 4mm;
+    .output-links {
+      font-size: 9pt;
+      line-height: 1.45;
     }
 
-    .output-item {
-      margin-bottom: 1.6mm;
-      break-inside: avoid;
-      page-break-inside: avoid;
-    }
-
-    .output-item:last-child {
-      margin-bottom: 0;
-    }
-
-    .output-head {
-      font-size: 8.3pt;
-    }
-
-    .output-meta {
-      font-size: 7.7pt;
-      color: #475569;
-    }
-
-    .output-note {
-      font-size: 7.8pt;
-      color: #475569;
-      margin-top: 0.3mm;
+    .output-link-row {
+      margin-bottom: 0.5mm;
     }
 
     .doc-ending {
       text-align: right;
-      font-size: 8.4pt;
-      margin-top: 3mm;
-      color: #334155;
+      font-size: 9pt;
+      color: #000000;
+      margin-top: 2.5mm;
     }
   </style>
 </head>
 <body>
-  <header class="doc-header">
-    <div class="doc-header-top">
-      <div>
-        <h1 class="doc-title">職務経歴書</h1>
-        ${cv.headline ? `<div class="doc-headline">${escapeHtml(cv.headline)}</div>` : ""}
-      </div>
-      <div class="doc-meta-right">
-        <div>${escapeHtml(updatedFormatted)}現在</div>
-        <div class="doc-author">${escapeHtml(personal.fullName)}</div>
-      </div>
+  <div class="page-1">
+    <h1 class="doc-title">職　務　経　歴　書</h1>
+    <div class="doc-meta-right">
+      <div>${escapeHtml(updatedFormatted)}現在</div>
+      <div>氏名：${escapeHtml(personal.fullName)}</div>
     </div>
-    ${personalLinksHtml}
-  </header>
 
-  <section class="cv-section summary-box">
-    <h2>職務要約</h2>
-    ${summaryHtml}
-  </section>
+    <section class="cv-section summary-box">
+      <h2>■職務概要</h2>
+      ${summaryHtml}
+    </section>
 
-  <section class="cv-section">
-    <h2>技術スキル・開発環境</h2>
-    <table class="skill-table">
-      <colgroup>
-        <col class="skill-cat" />
-        <col class="skill-items" />
-        <col class="skill-dur" />
-        <col class="skill-prof" />
-      </colgroup>
-      <thead>
-        <tr>
-          <th class="skill-cat">カテゴリ</th>
-          <th class="skill-items">技術・ツール</th>
-          <th class="skill-dur">学習・実務期間</th>
-          <th class="skill-prof">できること・活用レベル</th>
-        </tr>
-      </thead>
-      <tbody>
-        ${skillRowsHtml}
-      </tbody>
-    </table>
-  </section>
+    <section class="cv-section">
+      <h2>■職務経歴　概略</h2>
+      <table class="overview-table">
+        <colgroup>
+          <col class="overview-period" />
+          <col class="overview-desc" />
+        </colgroup>
+        <tbody>
+          ${overviewRowsHtml}
+        </tbody>
+      </table>
+    </section>
 
-  ${orderedMiddleSections}
+    <section class="cv-section">
+      <h2>■スキルレベル・経験年数</h2>
+      <table class="skill-table">
+        <colgroup>
+          <col class="skill-tech" />
+          <col class="skill-years" />
+          <col class="skill-level" />
+        </colgroup>
+        <thead>
+          <tr>
+            <th>技術</th>
+            <th>経験年数</th>
+            <th>スキルレベル</th>
+          </tr>
+        </thead>
+        <tbody>
+          ${skillRowsHtml}
+        </tbody>
+      </table>
+    </section>
+  </div>
 
-  <section class="cv-section">
-    <h2>自己PR</h2>
-    ${selfPrHtml}
-  </section>
+  <div class="page-break-before">
+    ${orderedDetailSections}
 
-  ${outputsHtml}
+    ${strengthsHtml}
 
-  <div class="doc-ending">以上</div>
+    <section class="cv-section">
+      <h2>■自己PR</h2>
+      ${selfPrHtml}
+    </section>
+
+    ${outputsHtml}
+
+    <div class="doc-ending">以上</div>
+  </div>
 </body>
 </html>
 `;

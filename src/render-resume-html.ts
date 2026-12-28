@@ -1,6 +1,7 @@
 import {
   calculateAge,
   formatJapaneseDate,
+  parseIsoDate,
   resolveFileNameLabel,
   type Profile,
 } from "./schema.js";
@@ -12,142 +13,125 @@ export interface ResumeRenderOptions {
   readonly photo?: LoadedImage | null;
 }
 
-interface HistoryTableRow {
-  readonly kind: "section" | "entry" | "closing" | "empty";
-  readonly year?: string;
-  readonly month?: string;
-  readonly text: string;
-}
-
-function buildEducationWorkRows(profile: Profile): HistoryTableRow[] {
-  const rows: HistoryTableRow[] = [];
-
-  rows.push({ kind: "section", text: "学　歴" });
-  for (const item of profile.resume.education) {
-    rows.push({
-      kind: "entry",
-      year: String(item.year),
-      month: String(item.month),
-      text: item.description,
-    });
-  }
-
-  rows.push({ kind: "section", text: "職　歴" });
-  if (profile.resume.workHistory.length === 0) {
-    rows.push({ kind: "entry", year: "", month: "", text: "なし" });
-  } else {
-    for (const item of profile.resume.workHistory) {
-      rows.push({
-        kind: "entry",
-        year: String(item.year),
-        month: String(item.month),
-        text: item.description,
-      });
-    }
-    if (profile.resume.currentlyEmployed) {
-      rows.push({ kind: "entry", year: "", month: "", text: "現在に至る" });
-    }
-  }
-  rows.push({ kind: "closing", text: "以上" });
-
-  // Pad to keep Page 1 visually balanced like a JIS A4 resume without overflowing
-  const targetRows = Math.max(15, rows.length);
-  while (rows.length < targetRows) {
-    rows.push({ kind: "empty", text: "" });
-  }
-
-  return rows;
-}
-
-function buildCertificationRows(profile: Profile): HistoryTableRow[] {
-  const rows: HistoryTableRow[] = [];
-  if (profile.resume.certifications.length === 0) {
-    rows.push({ kind: "entry", year: "", month: "", text: "特になし" });
-  } else {
-    for (const cert of profile.resume.certifications) {
-      rows.push({
-        kind: "entry",
-        year: String(cert.year),
-        month: String(cert.month),
-        text: cert.name,
-      });
-    }
-    rows.push({ kind: "closing", text: "以上" });
-  }
-
-  const targetRows = Math.max(6, rows.length);
-  while (rows.length < targetRows) {
-    rows.push({ kind: "empty", text: "" });
-  }
-  return rows;
-}
-
-function renderHistoryRow(row: HistoryTableRow): string {
-  switch (row.kind) {
-    case "section":
-      return `<tr><td class="col-year"></td><td class="col-month"></td><td class="col-desc cell-center-bold">${escapeHtml(row.text)}</td></tr>`;
-    case "entry":
-      return `<tr><td class="col-year">${escapeHtml(row.year ?? "")}</td><td class="col-month">${escapeHtml(row.month ?? "")}</td><td class="col-desc">${escapeHtml(row.text)}</td></tr>`;
-    case "closing":
-      return `<tr><td class="col-year"></td><td class="col-month"></td><td class="col-desc cell-right">${escapeHtml(row.text)}</td></tr>`;
-    case "empty":
-      return `<tr><td class="col-year">&nbsp;</td><td class="col-month"></td><td class="col-desc"></td></tr>`;
-    default: {
-      const _exhaustive: never = row.kind;
-      return _exhaustive;
-    }
-  }
+function formatAmount(value: number | undefined): string {
+  return value !== undefined ? String(value) : "";
 }
 
 export function renderResumeHtml({ profile, version, photo }: ResumeRenderOptions): string {
   const { personal, resume, meta } = profile;
   const age = calculateAge(personal.birthDate, meta.updatedDate);
-  const birthFormatted = formatJapaneseDate(personal.birthDate);
+  const birth = parseIsoDate(personal.birthDate);
+  const birthLine = birth ? `${birth.year} 年 ${birth.month} 月 ${birth.day} 日` : personal.birthDate;
   const updatedFormatted = formatJapaneseDate(meta.updatedDate);
   const docTitle = `履歴書_${resolveFileNameLabel(profile)}_${version}`;
-
-  const historyRows = buildEducationWorkRows(profile);
-  const certRows = buildCertificationRows(profile);
 
   const photoHtml = photo
     ? `<img src="${photo.dataUri}" alt="証明写真" class="photo-img" />`
     : `<div class="photo-placeholder">
-         <div class="photo-placeholder-title">写真を貼る位置</div>
-         <div class="photo-placeholder-sub">縦 40mm × 横 30mm</div>
+         <div class="photo-placeholder-title">写真貼付欄</div>
+         <div class="photo-placeholder-sub">縦40mm×横30mm</div>
        </div>`;
 
-  const genderHtml = personal.gender
-    ? `<div class="gender-cell"><div class="field-label">性別</div><div class="gender-value">${escapeHtml(personal.gender)}</div></div>`
-    : "";
+  // Block 3: Education rows + 2 blank rows (or 1 if >=3 entries to keep 1 page crisp)
+  const eduBlankCount = resume.education.length <= 2 ? 2 : 1;
+  const eduTotalRows = 1 + resume.education.length + eduBlankCount;
 
-  const metaBoxes: Array<{ label: string; value: string }> = [];
-  if (resume.commuteTime) metaBoxes.push({ label: "通勤時間", value: resume.commuteTime });
-  if (resume.dependents) metaBoxes.push({ label: "扶養家族数（配偶者を除く）", value: resume.dependents });
-  if (resume.spouse) metaBoxes.push({ label: "配偶者", value: resume.spouse });
+  const eduDataRowsHtml = resume.education
+    .map(
+      (edu, idx) => `<tr class="${idx === 0 ? "first-data-row" : "dotted-top-row"}">
+          <td class="p-year">${edu.startYear}</td>
+          <td class="p-month">${edu.startMonth}</td>
+          <td class="p-tilde">～</td>
+          <td class="p-year">${edu.endYear}</td>
+          <td class="p-month">${edu.endMonth}</td>
+          <td class="hist-detail"><div class="detail-flex"><span>${escapeHtml(edu.school)}</span><span class="detail-status">${escapeHtml(edu.status)}</span></div></td>
+        </tr>`,
+    )
+    .join("\n");
 
-  const metaStripHtml =
-    metaBoxes.length > 0
-      ? `<table class="meta-strip"><tr>${metaBoxes
-          .map(
-            (box) =>
-              `<td><div class="field-label">${escapeHtml(box.label)}</div><div class="meta-strip-value">${escapeHtml(box.value)}</div></td>`,
-          )
-          .join("")}</tr></table>`
-      : "";
+  const eduBlankRowsHtml = Array.from({ length: eduBlankCount }, () => {
+    return `<tr class="dotted-top-row">
+          <td class="p-year">&nbsp;</td>
+          <td class="p-month"></td>
+          <td class="p-tilde">～</td>
+          <td class="p-year"></td>
+          <td class="p-month"></td>
+          <td class="hist-detail"></td>
+        </tr>`;
+  }).join("\n");
 
-  const motivationParagraphs = splitParagraphs(resume.motivation)
-    .map((p) => `<p>${escapeHtml(p)}</p>`)
-    .join("");
+  // Block 3: Work history rows + 2 blank rows
+  const workBlankCount = resume.workHistory.length <= 3 ? 2 : 1;
+  const workTotalRows = 1 + Math.max(resume.workHistory.length, 1) + workBlankCount;
 
-  const prParagraphs = resume.prSummary
-    ? splitParagraphs(resume.prSummary)
+  const workDataRowsHtml =
+    resume.workHistory.length === 0
+      ? `<tr class="first-data-row">
+          <td class="p-year"></td>
+          <td class="p-month"></td>
+          <td class="p-tilde">～</td>
+          <td class="p-year"></td>
+          <td class="p-month"></td>
+          <td class="hist-detail">なし</td>
+        </tr>`
+      : resume.workHistory
+          .map((work, idx) => {
+            const isCurrent = work.endYear === undefined || work.endMonth === undefined;
+            const status = work.status ?? (isCurrent ? "現職" : "離職");
+            const endCells = isCurrent
+              ? `<td colspan="2" class="p-current">現在</td>`
+              : `<td class="p-year">${work.endYear}</td><td class="p-month">${work.endMonth}</td>`;
+            return `<tr class="${idx === 0 ? "first-data-row" : "dotted-top-row"}">
+          <td class="p-year">${work.startYear}</td>
+          <td class="p-month">${work.startMonth}</td>
+          <td class="p-tilde">～</td>
+          ${endCells}
+          <td class="hist-detail"><div class="detail-flex"><span>${escapeHtml(work.company)}</span><span class="detail-status">${escapeHtml(status)}</span></div></td>
+        </tr>`;
+          })
+          .join("\n");
+
+  const workBlankRowsHtml = Array.from({ length: workBlankCount }, () => {
+    return `<tr class="dotted-top-row">
+          <td class="p-year">&nbsp;</td>
+          <td class="p-month"></td>
+          <td class="p-tilde">～</td>
+          <td class="p-year"></td>
+          <td class="p-month"></td>
+          <td class="hist-detail"></td>
+        </tr>`;
+  }).join("\n");
+
+  // Block 4: Salary
+  const sal = resume.salary;
+  const other0 = sal?.otherAllowances[0];
+  const other1 = sal?.otherAllowances[1];
+  const other2 = sal?.otherAllowances[2];
+
+  // Block 5: Certifications (minimum 4 rows)
+  const certRowCount = Math.max(4, resume.certifications.length);
+  const certRowsHtml = Array.from({ length: certRowCount }, (_, idx) => {
+    const cert = resume.certifications[idx];
+    const rowClass = idx === 0 ? "first-data-row" : "dotted-top-row";
+    if (!cert) {
+      return `<tr class="${rowClass}">
+          <td class="cert-year">&nbsp;</td>
+          <td class="cert-month"></td>
+          <td class="cert-name"></td>
+        </tr>`;
+    }
+    return `<tr class="${rowClass}">
+        <td class="cert-year">${cert.year}</td>
+        <td class="cert-month">${cert.month}</td>
+        <td class="cert-name">${escapeHtml(cert.name)}</td>
+      </tr>`;
+  }).join("\n");
+
+  const remarksHtml = resume.remarks
+    ? splitParagraphs(resume.remarks)
         .map((p) => `<p>${escapeHtml(p)}</p>`)
         .join("")
     : "";
-
-  const preferencesParagraphs = splitParagraphs(resume.preferences)
-    .map((p) => `<p>${escapeHtml(p)}</p>`)
-    .join("");
 
   return `<!DOCTYPE html>
 <html lang="ja">
@@ -167,391 +151,562 @@ export function renderResumeHtml({ profile, version, photo }: ResumeRenderOption
     html, body {
       margin: 0;
       padding: 0;
-      color: #111827;
-      font-family: "Hiragino Kaku Gothic ProN", "Hiragino Sans", "Yu Gothic", "Meiryo", "Noto Sans CJK JP", "Noto Sans JP", sans-serif;
-      font-size: 9.2pt;
-      line-height: 1.45;
+      color: #000000;
+      background: #ffffff;
+      font-family: "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Noto Sans JP", "Noto Sans CJK JP", sans-serif;
+      font-size: 8.2pt;
+      line-height: 1.35;
       -webkit-print-color-adjust: exact;
       print-color-adjust: exact;
     }
 
-    .page {
-      width: 100%;
-    }
-
-    .page-break {
-      page-break-before: always;
-      break-before: page;
-    }
-
-    .header-row {
-      display: flex;
-      justify-content: space-between;
-      align-items: baseline;
-      margin-bottom: 4mm;
+    a {
+      color: #000000;
+      text-decoration: none;
     }
 
     .doc-title {
-      font-size: 16pt;
+      text-align: center;
+      font-size: 14pt;
       font-weight: 700;
-      letter-spacing: 0.45em;
-      margin: 0;
+      letter-spacing: 0.25em;
+      margin: 0 0 1.5mm 0;
+      line-height: 1.2;
     }
 
-    .doc-date {
-      font-size: 9pt;
-      color: #374151;
-    }
-
-    .top-grid {
+    /* Block 1: Basic Info + Photo */
+    .top-wrap {
       display: flex;
-      gap: 4mm;
-      align-items: stretch;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: 5mm;
       margin-bottom: 3.5mm;
     }
 
-    .personal-main {
+    .basic-col {
       flex: 1 1 auto;
-      border: 1.2px solid #1f2937;
+      min-width: 0;
     }
 
-    .photo-box-wrap {
-      flex: 0 0 32mm;
+    .date-above-table {
+      text-align: right;
+      font-size: 7.6pt;
+      margin-bottom: 1mm;
+    }
+
+    .photo-col {
+      flex: 0 0 30mm;
       display: flex;
-      flex-direction: column;
-      align-items: center;
-      justify-content: flex-start;
-      padding-top: 1mm;
+      align-items: flex-end;
+      justify-content: center;
     }
 
     .photo-img {
       width: 30mm;
       height: 40mm;
       object-fit: cover;
-      border: 1px solid #374151;
+      border: 0.5pt solid #000000;
       display: block;
     }
 
     .photo-placeholder {
       width: 30mm;
       height: 40mm;
-      border: 1px dashed #6b7280;
-      background: #f9fafb;
+      border: 0.6pt dashed #000000;
       display: flex;
       flex-direction: column;
       align-items: center;
       justify-content: center;
       text-align: center;
-      color: #6b7280;
+      color: #444444;
       padding: 2mm;
     }
 
     .photo-placeholder-title {
       font-size: 7.5pt;
-      font-weight: 600;
-      margin-bottom: 1.5mm;
+      margin-bottom: 1mm;
     }
 
     .photo-placeholder-sub {
-      font-size: 6.8pt;
+      font-size: 6.6pt;
     }
 
-    .field-row {
-      border-bottom: 0.8px solid #374151;
-      padding: 1.6mm 2.8mm;
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      table-layout: fixed;
     }
 
-    .field-row:last-child {
+    .block-table {
+      border: 0.5pt solid #000000;
+    }
+
+    .block-gap {
+      margin-bottom: 3.5mm;
+    }
+
+    /* Basic Info Table (6 cols) */
+    .basic-table td {
+      padding: 1.3mm 2mm;
+      vertical-align: middle;
+      border-bottom: 0.5pt solid #000000;
+      font-size: 8pt;
+      overflow-wrap: break-word;
+    }
+
+    .basic-table tr:last-child td {
       border-bottom: none;
     }
 
-    .field-row-dashed {
-      border-bottom: 0.8px dashed #9ca3af;
-      padding: 1.2mm 2.8mm;
-    }
-
-    .field-label {
+    .b-lbl {
       font-size: 7.2pt;
-      color: #4b5563;
-      line-height: 1.2;
-      margin-bottom: 0.6mm;
-    }
-
-    .furigana-value {
-      font-size: 8.2pt;
-      color: #1f2937;
-    }
-
-    .name-value {
-      font-size: 14.5pt;
-      font-weight: 700;
-      letter-spacing: 0.08em;
-      padding: 1mm 0;
-    }
-
-    .birth-gender-row {
-      display: flex;
-      border-bottom: 0.8px solid #374151;
-    }
-
-    .birth-cell {
-      flex: 1 1 auto;
-      padding: 1.8mm 2.8mm;
-    }
-
-    .gender-cell {
-      flex: 0 0 26mm;
-      border-left: 0.8px solid #374151;
-      padding: 1.8mm 2.4mm;
       text-align: center;
+      border-right: 0.5pt dotted #000000;
+      white-space: nowrap;
     }
 
-    .gender-value {
-      font-size: 9pt;
-      margin-top: 0.6mm;
+    .b-dotted-bottom {
+      border-bottom: 0.5pt dotted #000000 !important;
     }
 
-    .contact-table {
-      width: 100%;
-      border-collapse: collapse;
-      border: 1.2px solid #1f2937;
-      margin-bottom: 4mm;
-      table-layout: fixed;
+    .b-solid-left {
+      border-left: 0.5pt solid #000000;
     }
 
-    .contact-table td {
-      border: 0.8px solid #374151;
-      padding: 1.6mm 2.8mm;
-      vertical-align: top;
+    .b-phone-val {
+      white-space: nowrap;
+      font-size: 7.8pt;
     }
 
-    .contact-value {
-      font-size: 9.2pt;
+    .b-center-hdr {
+      font-size: 7.2pt;
+      text-align: center;
+      border-left: 0.5pt solid #000000;
+      border-bottom: 0.5pt solid #000000;
+    }
+
+    .b-name-val {
+      font-size: 13pt;
+      font-weight: 700;
+      letter-spacing: 0.05em;
+      padding: 2mm 2.2mm !important;
+    }
+
+    .b-gender-val {
+      text-align: center;
+      border-left: 0.5pt solid #000000;
+      font-size: 8.5pt;
+    }
+
+    .b-birth-val {
+      border-left: 0.5pt solid #000000;
+      vertical-align: top !important;
+      padding: 1.4mm 2mm !important;
+    }
+
+    .birth-date-line {
+      font-size: 8pt;
+    }
+
+    .birth-age-line {
+      text-align: right;
+      font-size: 7.8pt;
+      margin-top: 1.4mm;
+    }
+
+    .b-email-cell {
+      border-left: 0.5pt solid #000000;
+      vertical-align: top !important;
+      padding: 1mm 2mm !important;
+    }
+
+    .b-email-lbl {
+      font-size: 6.8pt;
+      margin-bottom: 0.5mm;
+    }
+
+    .b-email-val {
+      font-size: 7.5pt;
       word-break: break-all;
     }
 
-    .contact-table a {
-      color: #1d4ed8;
-      text-decoration: none;
-    }
-
-    .jis-table {
-      width: 100%;
-      border-collapse: collapse;
-      border: 1.2px solid #1f2937;
-      table-layout: fixed;
-    }
-
-    .jis-table th {
-      background: #f3f4f6;
-      border: 0.8px solid #374151;
-      padding: 1.6mm 2mm;
-      font-size: 8.5pt;
-      font-weight: 700;
-      text-align: center;
-    }
-
-    .jis-table td {
-      border: 0.8px solid #374151;
-      padding: 1.55mm 2.4mm;
-      font-size: 9pt;
-      line-height: 1.35;
+    /* Block 2: Desired Location */
+    .loc-table td {
+      padding: 1.6mm 2.2mm;
+      font-size: 8.2pt;
       vertical-align: middle;
     }
 
-    .col-year {
-      width: 17mm;
+    .loc-lbl {
+      width: 14%;
+      font-size: 7.5pt;
       text-align: center;
+      border-right: 0.5pt dotted #000000;
     }
 
-    .col-month {
-      width: 11mm;
-      text-align: center;
+    .loc-val {
+      width: 56%;
+      border-right: 0.5pt dotted #000000;
     }
 
-    .col-desc {
+    .loc-note {
+      width: 30%;
+    }
+
+    /* Shared vertical label column & gray headers */
+    .v-label {
+      width: 5.2%;
+      text-align: center;
+      vertical-align: middle;
+      font-size: 7.8pt;
+      font-weight: 700;
+      line-height: 1.5;
+      border-right: 0.5pt solid #000000;
+      padding: 1mm 0.5mm;
+    }
+
+    .gray-hdr {
+      background: #eaeaea;
+      font-size: 7.6pt;
+      font-weight: 700;
+      text-align: center;
+      padding: 1.3mm 2mm;
+      border-bottom: 0.5pt solid #000000;
+    }
+
+    .gray-hdr-left {
+      text-align: left;
+      padding-left: 2.5mm;
+    }
+
+    /* Block 3: Education & Work History */
+    .hist-table td,
+    .hist-table th {
+      font-size: 8pt;
+    }
+
+    .hist-section-divider td,
+    .hist-section-divider th {
+      border-top: 0.5pt solid #000000;
+    }
+
+    .hist-table tr.dotted-top-row td {
+      border-top: 0.5pt dotted #000000;
+    }
+
+    .p-year {
+      width: 6.4%;
+      text-align: center;
+      padding: 1.25mm 0.8mm;
+      border-right: 0.5pt dotted #000000;
+    }
+
+    .p-month {
+      width: 3.8%;
+      text-align: center;
+      padding: 1.25mm 0.5mm;
+      border-right: 0.5pt dotted #000000;
+    }
+
+    .p-tilde {
+      width: 3.0%;
+      text-align: center;
+      padding: 1.25mm 0.3mm;
+      border-right: 0.5pt dotted #000000;
+    }
+
+    .p-current {
+      text-align: center;
+      padding: 1.25mm 0.8mm;
+      border-right: 0.5pt solid #000000;
+    }
+
+    .hist-table td.p-month:nth-of-type(5) {
+      border-right: 0.5pt solid #000000;
+    }
+
+    .hist-table tr td:last-child {
+      border-left: 0.5pt solid #000000;
+    }
+
+    .hist-hdr-period {
+      border-right: 0.5pt solid #000000;
+    }
+
+    .hist-detail {
+      width: 71.4%;
+      padding: 1.25mm 2.4mm;
       text-align: left;
     }
 
-    .cell-center-bold {
-      text-align: center;
-      font-weight: 700;
-      letter-spacing: 0.3em;
-      background: #f9fafb;
+    .detail-flex {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      gap: 2mm;
     }
 
-    .cell-right {
+    .detail-status {
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+
+    /* Block 4: Salary */
+    .sal-table th {
+      border-right: 0.5pt solid #000000;
+    }
+
+    .sal-table th:last-child {
+      border-right: none;
+    }
+
+    .sal-table td {
+      padding: 1.2mm 2.2mm;
+      font-size: 7.9pt;
+      vertical-align: middle;
+    }
+
+    .sal-table tr.dotted-top-row td {
+      border-top: 0.5pt dotted #000000;
+    }
+
+    .sal-col-a {
+      width: 35.8%;
+      border-right: 0.5pt solid #000000;
+    }
+
+    .sal-col-b {
+      width: 35.8%;
+      border-right: 0.5pt solid #000000;
+    }
+
+    .sal-col-c {
+      width: 23.2%;
+    }
+
+    .sal-row-flex {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      gap: 2mm;
+    }
+
+    .sal-note {
+      font-size: 7.1pt;
+    }
+
+    .sal-num {
+      display: inline-block;
+      min-width: 11mm;
       text-align: right;
-      padding-right: 5mm;
+      margin-right: 1mm;
     }
 
-    .section-gap {
-      margin-bottom: 4.5mm;
+    /* Block 5: Certifications */
+    .cert-hdr-ym {
+      width: 14.8%;
+      border-right: 0.5pt solid #000000;
     }
 
-    .meta-strip {
-      width: 100%;
-      border-collapse: collapse;
-      border: 1.2px solid #1f2937;
-      margin-bottom: 4.5mm;
-      table-layout: fixed;
+    .cert-year {
+      width: 8.8%;
+      text-align: center;
+      padding: 1.25mm 1mm;
+      border-right: 0.5pt dotted #000000;
     }
 
-    .meta-strip td {
-      border: 0.8px solid #374151;
-      padding: 1.8mm 2.8mm;
-      vertical-align: top;
+    .cert-month {
+      width: 6.0%;
+      text-align: center;
+      padding: 1.25mm 1mm;
+      border-right: 0.5pt solid #000000;
     }
 
-    .meta-strip-value {
-      font-size: 9.2pt;
-      margin-top: 0.5mm;
-    }
-
-    .box-section {
-      border: 1.2px solid #1f2937;
-      margin-bottom: 4.5mm;
-      break-inside: avoid;
-      page-break-inside: avoid;
-    }
-
-    .box-header {
-      background: #f3f4f6;
-      border-bottom: 0.8px solid #374151;
-      padding: 1.6mm 2.8mm;
-      font-size: 8.6pt;
-      font-weight: 700;
-    }
-
-    .box-body {
-      padding: 3.2mm 3.6mm;
-      min-height: 52mm;
-      font-size: 9.2pt;
-      line-height: 1.6;
+    .cert-name {
+      width: 80.0%;
+      padding: 1.25mm 2.4mm;
       text-align: left;
     }
 
-    .box-body-compact {
-      min-height: 36mm;
+    .cert-table tr.dotted-top-row td {
+      border-top: 0.5pt dotted #000000;
     }
 
-    .box-body p {
-      margin: 0 0 2.5mm 0;
+    /* Block 6: Remarks */
+    .remarks-body {
+      padding: 2mm 2.6mm;
+      min-height: 20mm;
+      vertical-align: top;
+      text-align: left;
+      font-size: 8.1pt;
+      line-height: 1.45;
     }
 
-    .box-body p:last-child {
+    .remarks-body p {
+      margin: 0 0 1.2mm 0;
+    }
+
+    .remarks-body p:last-child {
       margin-bottom: 0;
     }
   </style>
 </head>
 <body>
-  <div class="page">
-    <div class="header-row">
-      <h1 class="doc-title">履歴書</h1>
-      <div class="doc-date">${escapeHtml(updatedFormatted)}現在</div>
-    </div>
+  <h1 class="doc-title">履歴書</h1>
 
-    <div class="top-grid">
-      <div class="personal-main">
-        <div class="field-row-dashed">
-          <div class="field-label">ふりがな</div>
-          <div class="furigana-value">${escapeHtml(personal.furigana)}</div>
-        </div>
-        <div class="field-row">
-          <div class="field-label">氏名</div>
-          <div class="name-value">${escapeHtml(personal.fullName)}</div>
-        </div>
-        <div class="birth-gender-row">
-          <div class="birth-cell">
-            <div class="field-label">生年月日</div>
-            <div>${escapeHtml(birthFormatted)}生（満 ${age} 歳）</div>
-          </div>
-          ${genderHtml}
-        </div>
-        <div class="field-row-dashed">
-          <div class="field-label">ふりがな</div>
-          <div class="furigana-value">${escapeHtml(personal.addressFurigana)}</div>
-        </div>
-        <div class="field-row">
-          <div class="field-label">現住所</div>
-          <div>〒${escapeHtml(personal.postalCode)}</div>
-          <div>${escapeHtml(personal.address)}</div>
-        </div>
-      </div>
-
-      <div class="photo-box-wrap">
-        ${photoHtml}
-      </div>
-    </div>
-
-    <table class="contact-table">
-      <tr>
-        <td style="width: 40%;">
-          <div class="field-label">電話番号</div>
-          <div class="contact-value">${escapeHtml(personal.phone)}</div>
-        </td>
-        <td style="width: 60%;">
-          <div class="field-label">メールアドレス</div>
-          <div class="contact-value"><a href="mailto:${escapeHtml(personal.email)}">${escapeHtml(personal.email)}</a></div>
-        </td>
-      </tr>
-    </table>
-
-    <table class="jis-table">
-      <thead>
+  <!-- Block 1: Basic Info + Photo -->
+  <div class="top-wrap">
+    <div class="basic-col">
+      <div class="date-above-table">${escapeHtml(updatedFormatted)}</div>
+      <table class="block-table basic-table">
+        <colgroup>
+          <col style="width: 12%;" />
+          <col style="width: 26%;" />
+          <col style="width: 8%;" />
+          <col style="width: 22%;" />
+          <col style="width: 10.5%;" />
+          <col style="width: 21.5%;" />
+        </colgroup>
         <tr>
-          <th class="col-year">年</th>
-          <th class="col-month">月</th>
-          <th class="col-desc">学歴・職歴</th>
+          <td class="b-lbl b-dotted-bottom">ふりがな</td>
+          <td class="b-dotted-bottom">${escapeHtml(personal.furigana)}</td>
+          <td class="b-center-hdr">性別</td>
+          <td class="b-center-hdr">生年月日</td>
+          <td class="b-lbl b-solid-left">電話番号</td>
+          <td class="b-phone-val">${escapeHtml(personal.phone)}</td>
         </tr>
-      </thead>
-      <tbody>
-        ${historyRows.map(renderHistoryRow).join("\n        ")}
-      </tbody>
-    </table>
+        <tr>
+          <td class="b-lbl">氏名</td>
+          <td class="b-name-val">${escapeHtml(personal.fullName)}</td>
+          <td class="b-gender-val">${escapeHtml(personal.gender ?? "")}</td>
+          <td class="b-birth-val">
+            <div class="birth-date-line">${escapeHtml(birthLine)}</div>
+            <div class="birth-age-line">満 ${age} 歳</div>
+          </td>
+          <td colspan="2" class="b-email-cell">
+            <div class="b-email-lbl">Email</div>
+            <div class="b-email-val"><a href="mailto:${escapeHtml(personal.email)}">${escapeHtml(personal.email)}</a></div>
+          </td>
+        </tr>
+        <tr>
+          <td class="b-lbl b-dotted-bottom">ふりがな</td>
+          <td colspan="5" class="b-dotted-bottom">${escapeHtml(personal.addressFurigana)}</td>
+        </tr>
+        <tr>
+          <td class="b-lbl">現住所</td>
+          <td colspan="5">
+            <div>〒 ${escapeHtml(personal.postalCode)}</div>
+            <div>${escapeHtml(personal.address)}</div>
+          </td>
+        </tr>
+        <tr>
+          <td class="b-lbl">最寄り駅</td>
+          <td colspan="5">${escapeHtml(personal.nearestStation ?? "")}</td>
+        </tr>
+      </table>
+    </div>
+    <div class="photo-col">
+      ${photoHtml}
+    </div>
   </div>
 
-  <div class="page page-break">
-    <table class="jis-table section-gap">
-      <thead>
-        <tr>
-          <th class="col-year">年</th>
-          <th class="col-month">月</th>
-          <th class="col-desc">免許・資格</th>
-        </tr>
-      </thead>
-      <tbody>
-        ${certRows.map(renderHistoryRow).join("\n        ")}
-      </tbody>
-    </table>
+  <!-- Block 2: Desired Location -->
+  <table class="block-table loc-table block-gap">
+    <tr>
+      <td class="loc-lbl">希望勤務地</td>
+      <td class="loc-val">${escapeHtml(resume.desiredLocation?.location ?? "")}</td>
+      <td class="loc-note">${escapeHtml(resume.desiredLocation?.note ?? "")}</td>
+    </tr>
+  </table>
 
-    ${metaStripHtml}
+  <!-- Block 3: Education & Work History -->
+  <table class="block-table hist-table block-gap">
+    <colgroup>
+      <col style="width: 5.2%;" />
+      <col style="width: 6.4%;" />
+      <col style="width: 3.8%;" />
+      <col style="width: 3.0%;" />
+      <col style="width: 6.4%;" />
+      <col style="width: 3.8%;" />
+      <col style="width: 71.4%;" />
+    </colgroup>
+    <tr>
+      <th rowspan="${eduTotalRows}" class="v-label">学<br><br>歴</th>
+      <th colspan="5" class="gray-hdr hist-hdr-period">期間</th>
+      <th class="gray-hdr">学校名・学部・学科</th>
+    </tr>
+    ${eduDataRowsHtml}
+    ${eduBlankRowsHtml}
+    <tr class="hist-section-divider">
+      <th rowspan="${workTotalRows}" class="v-label">職<br><br>歴</th>
+      <th colspan="5" class="gray-hdr hist-hdr-period">期間</th>
+      <th class="gray-hdr">会社名・部署名</th>
+    </tr>
+    ${workDataRowsHtml}
+    ${workBlankRowsHtml}
+  </table>
 
-    <div class="box-section">
-      <div class="box-header">${resume.prSummary ? "志望動機" : "志望動機・自己PR・特技など"}</div>
-      <div class="box-body${resume.prSummary ? " box-body-compact" : ""}">
-        ${motivationParagraphs}
-      </div>
-    </div>
+  <!-- Block 4: Salary -->
+  <table class="block-table sal-table block-gap">
+    <colgroup>
+      <col style="width: 5.2%;" />
+      <col style="width: 35.8%;" />
+      <col style="width: 35.8%;" />
+      <col style="width: 23.2%;" />
+    </colgroup>
+    <tr>
+      <th rowspan="5" class="v-label">年<br><br>収</th>
+      <th class="gray-hdr">現職（退職時）の給与</th>
+      <th class="gray-hdr">月収のうちの各種手当</th>
+      <th class="gray-hdr">条件備考欄</th>
+    </tr>
+    <tr>
+      <td class="sal-col-a sal-note">※各種手当てを含む（税込）</td>
+      <td class="sal-col-b"><div class="sal-row-flex"><span>残業　手当</span><span><span class="sal-num">${escapeHtml(formatAmount(sal?.overtimeAllowance))}</span>万円</span></div></td>
+      <td class="sal-col-c"><div class="sal-row-flex"><span>見込み残業</span><span><span class="sal-num" style="min-width: 7mm;">${escapeHtml(formatAmount(sal?.includedOvertimeHours))}</span>時間</span></div></td>
+    </tr>
+    <tr class="dotted-top-row">
+      <td class="sal-col-a"><div class="sal-row-flex"><span>月収</span><span><span class="sal-num">${escapeHtml(formatAmount(sal?.monthly))}</span>万円</span></div></td>
+      <td class="sal-col-b"><div class="sal-row-flex"><span>${escapeHtml(other0?.name ? `${other0.name}　手当` : "　　　手当")}</span><span><span class="sal-num">${escapeHtml(formatAmount(other0?.amount))}</span>万円</span></div></td>
+      <td class="sal-col-c"></td>
+    </tr>
+    <tr class="dotted-top-row">
+      <td class="sal-col-a"><div class="sal-row-flex"><span>年間賞与</span><span><span class="sal-num">${escapeHtml(formatAmount(sal?.annualBonus))}</span>万円</span></div></td>
+      <td class="sal-col-b"><div class="sal-row-flex"><span>${escapeHtml(other1?.name ? `${other1.name}　手当` : "　　　手当")}</span><span><span class="sal-num">${escapeHtml(formatAmount(other1?.amount))}</span>万円</span></div></td>
+      <td class="sal-col-c"></td>
+    </tr>
+    <tr class="dotted-top-row">
+      <td class="sal-col-a"><div class="sal-row-flex"><span>年収</span><span><span class="sal-num">${escapeHtml(formatAmount(sal?.annualTotal))}</span>万円</span></div></td>
+      <td class="sal-col-b"><div class="sal-row-flex"><span>${escapeHtml(other2?.name ? `${other2.name}　手当` : "　　　手当")}</span><span><span class="sal-num">${escapeHtml(formatAmount(other2?.amount))}</span>万円</span></div></td>
+      <td class="sal-col-c"></td>
+    </tr>
+  </table>
 
-    ${
-      resume.prSummary
-        ? `<div class="box-section">
-      <div class="box-header">自己PR・強み</div>
-      <div class="box-body box-body-compact">
-        ${prParagraphs}
-      </div>
-    </div>`
-        : ""
-    }
+  <!-- Block 5: Certifications -->
+  <table class="block-table cert-table block-gap">
+    <colgroup>
+      <col style="width: 5.2%;" />
+      <col style="width: 8.8%;" />
+      <col style="width: 6.0%;" />
+      <col style="width: 80.0%;" />
+    </colgroup>
+    <tr>
+      <th rowspan="${1 + certRowCount}" class="v-label">資<br>格<br>・<br>免<br>許</th>
+      <th colspan="2" class="gray-hdr cert-hdr-ym">取得年月</th>
+      <th class="gray-hdr">資格名</th>
+    </tr>
+    ${certRowsHtml}
+  </table>
 
-    <div class="box-section">
-      <div class="box-header">本人希望記入欄（特に給料・職種・勤務時間・勤務地・その他についての希望などがあれば記入）</div>
-      <div class="box-body box-body-compact">
-        ${preferencesParagraphs}
-      </div>
-    </div>
-  </div>
+  <!-- Block 6: Remarks -->
+  <table class="block-table">
+    <tr>
+      <th class="gray-hdr gray-hdr-left">備考欄</th>
+    </tr>
+    <tr>
+      <td class="remarks-body">${remarksHtml || "&nbsp;"}</td>
+    </tr>
+  </table>
 </body>
 </html>
 `;

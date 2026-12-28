@@ -12,26 +12,24 @@ Claude Code / Cursor / Codex / Antigravity / Orca などの AI エージェン�
 
 ### 未経験 → Webエンジニア転職サンプル（架空人物：山田 太郎）
 
-- **職務経歴書（全3ページ）**: [サンプル職務経歴書 PDF を開く](./docs/examples/pdf/career-change-cv.pdf)
+- **職務経歴書（純モノクロ・全3ページ）**: [サンプル職務経歴書 PDF を開く](./docs/examples/pdf/career-change-cv.pdf)
 
-| 1ページ目：職務要約・技術スキル表・個人開発 | 2ページ目：業務自動化・前職の実務経験 | 3ページ目：自己PR・技術アウトプット |
+| 1ページ目：職務概要・職務経歴概略・スキル表 | 2ページ目：個人開発・業務改善・職務経歴 | 3ページ目：職務経歴・得意分野・自己PR・記事 |
 | :---: | :---: | :---: |
 | [![未経験転職 職務経歴書 1ページ目](./docs/examples/images/career-change-cv-p1.png)](./docs/examples/images/career-change-cv-p1.png) | [![未経験転職 職務経歴書 2ページ目](./docs/examples/images/career-change-cv-p2.png)](./docs/examples/images/career-change-cv-p2.png) | [![未経験転職 職務経歴書 3ページ目](./docs/examples/images/career-change-cv-p3.png)](./docs/examples/images/career-change-cv-p3.png) |
 
-- **履歴書（JIS / 転職標準 A4・全2ページ）**: [サンプル履歴書 PDF を開く](./docs/examples/pdf/career-change-resume.pdf)
+- **履歴書（A4 1ページ完結・転職実務フォーマット）**: [サンプル履歴書 PDF を開く](./docs/examples/pdf/career-change-resume.pdf)
 
-| 1ページ目：基本情報・顔写真枠・学歴/職歴 | 2ページ目：免許・資格・志望動機・本人希望欄 |
-| :---: | :---: |
-| [![未経験転職 履歴書 1ページ目](./docs/examples/images/career-change-resume-p1.png)](./docs/examples/images/career-change-resume-p1.png) | [![未経験転職 履歴書 2ページ目](./docs/examples/images/career-change-resume-p2.png)](./docs/examples/images/career-change-resume-p2.png) |
+<a href="./docs/examples/images/career-change-resume-p1.png"><img src="./docs/examples/images/career-change-resume-p1.png" alt="未経験転職 履歴書（A4 1ページ）" width="460" /></a>
 
 ### 経験者エンジニア向けサンプル（架空人物：佐藤 花子）
 
-- **職務経歴書（全3ページ）**: [経験者サンプル職務経歴書 PDF を開く](./docs/examples/pdf/experienced-cv.pdf)
+- **職務経歴書（純モノクロ・全3ページ）**: [経験者サンプル職務経歴書 PDF を開く](./docs/examples/pdf/experienced-cv.pdf)
 
 <details>
 <summary>経験者エンジニア向け 職務経歴書プレビュー（1〜3ページ目）を開く</summary>
 
-| 1ページ目：職務要約・スキル表・直近経歴 | 2ページ目：開発経歴・自己PR | 3ページ目：技術アウトプット |
+| 1ページ目：職務概要・職務経歴概略・スキル表 | 2ページ目：開発経歴・部門運営 | 3ページ目：開発経歴・得意分野・自己PR・記事 |
 | :---: | :---: | :---: |
 | [![経験者 職務経歴書 1ページ目](./docs/examples/images/experienced-cv-p1.png)](./docs/examples/images/experienced-cv-p1.png) | [![経験者 職務経歴書 2ページ目](./docs/examples/images/experienced-cv-p2.png)](./docs/examples/images/experienced-cv-p2.png) | [![経験者 職務経歴書 3ページ目](./docs/examples/images/experienced-cv-p3.png)](./docs/examples/images/experienced-cv-p3.png) |
 
@@ -97,14 +95,11 @@ pnpm verify --allow-example
   - `output/職務経歴書_<氏名>_v0.01.pdf` / `.docx`
   - `output/README.md` の版一覧表（新しい順）を自動更新
 - **未経験→エンジニア転職の第一級サポート（`mode: "career-change"`）**
-  - 1ページ目前半に「技術スキル・開発環境表」を配置
-  - 5列テーブルで **個人開発・ポートフォリオ・業務自動化プロジェクト** を「課題 → 設計・技術選定の判断 → 品質担保・成果」で構造化（クリック可能な GitHub / デモ URL 付き）
-  - 異業種の実務経験も「課題 → 行動 → 成果」で再現性が伝わる構成
-  - `mode: "experienced"` に切り替えれば、経験者エンジニアの開発経歴中心レイアウトに自動最適化
-- **JIS / 転職標準 A4 履歴書**
-  - 作成基準日から満年齢を自動計算
-  - 顔写真（`personal.photoPath`）があれば縦40mm×横30mmで埋め込み、未指定なら貼付枠を描画
-  - 学歴・職歴の「学歴」「職歴」中央見出し、「現在に至る」、右寄せ「以上」を自動整形
+  - 純モノクローム（`#000000`＋ニュートラルグレー見出し＋実線外枠×点線縦仕切り）の引き締まった実務ビジネス組版
+  - 1ページ目に「職務概要」「職務経歴 概略（2列）」「スキルレベル・経験年数（3列）」をまとめ、2ページ目から「個人開発・業務改善実績」「職務経歴」の5列テーブルと「得意分野・経験」「自己PR」「技術記事・アウトプット」を配置
+  - `mode: "experienced"` に切り替えれば、経験者エンジニアの「開発経歴・部門運営」中心レイアウトに自動最適化
+- **A4 1ページ完結の転職実務 履歴書**
+  - 基本情報・顔写真枠（縦40mm×横30mm、満年齢自動計算）・最寄り駅・希望勤務地・学歴/職歴（期間5列）・年収（任意）・資格/免許・備考欄の全6ブロックを A4 1枚に綺麗に集約
 - **自動検品 CLI (`pnpm verify`)**
   - 実生成 PDF を解析し、ページ数・空白ページ・PDF Title メタデータ・サンプル名消し忘れ・リンク形式・対応 `.docx` 存在・`.gitignore` 保護を自動検証
   - 実生成 PDF の全ページを PNG 画像（`output/renders/`）へレンダリングし、エージェントおよび本人が目視確認可能

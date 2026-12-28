@@ -328,8 +328,8 @@ export async function inspectPdf(options: {
 
   // Page count validation
   if (kind === "resume") {
-    if (pageCount < 1 || pageCount > 2) {
-      errors.push(`履歴書のページ数が想定外です（${pageCount}ページ / 想定: 1〜2ページ）`);
+    if (pageCount !== 1) {
+      errors.push(`履歴書のページ数が想定外です（${pageCount}ページ / 想定: A4 1ページ）`);
     }
   } else {
     if (pageCount < 1) {
