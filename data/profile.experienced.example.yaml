@@ -1,0 +1,210 @@
+# 【サンプル】経験者 Webエンジニア向けプロフィール
+# すべて架空の人物・企業データです。ご自身の作成時は data/profile.yaml にコピーして編集してください。
+
+meta:
+  mode: experienced
+  updatedDate: "2026-04-01"
+
+personal:
+  fullName: "佐藤 花子"
+  furigana: "さとう はなこ"
+  fileNameLabel: "佐藤花子"
+  birthDate: "1994-05-20"
+  postalCode: "160-0022"
+  address: "東京都新宿区架空南3-4-5 例示レジデンス502"
+  addressFurigana: "とうきょうとしんじゅくくかくうみなみ"
+  phone: "080-0000-0000"
+  email: "hanako.sato@example.com"
+  links:
+    - label: "GitHub"
+      url: "https://github.com/example-hanako-sato"
+    - label: "Tech Blog"
+      url: "https://blog.example.com/hanako-sato"
+
+resume:
+  education:
+    - year: 2013
+      month: 4
+      description: "サンプル工業大学 情報工学部 情報システム学科 入学"
+    - year: 2017
+      month: 3
+      description: "サンプル工業大学 情報工学部 情報システム学科 卒業"
+  workHistory:
+    - year: 2017
+      month: 4
+      description: "株式会社サンプルシステムズ 入社"
+    - year: 2021
+      month: 3
+      description: "同社 一身上の都合により退職"
+    - year: 2021
+      month: 4
+      description: "株式会社架空テック 入社"
+  currentlyEmployed: true
+  certifications:
+    - year: 2016
+      month: 11
+      name: "応用情報技術者試験 合格"
+    - year: 2022
+      month: 8
+      name: "AWS Certified Solutions Architect - Associate 取得"
+  motivation: |
+    これまで約9年間、B2B向けWebサービスのバックエンドおよびフルスタック開発に従事し、決済・請求基盤の刷新や高負荷APIの性能改善、開発チームのCI/CD整備を主導してきました。技術的負債を事業成長のボトルネックにさせないよう、段階的なアーキテクチャ移行と観測性向上を両立させることを重視しています。
+    次の環境では、プロダクトの意思決定に近い距離で事業課題を技術で解き、設計品質と開発生産性の両面を引き上げるシニアエンジニアとして貢献したいと考えています。
+  preferences: |
+    貴社規定に従います。
+    希望職種：シニアバックエンドエンジニア／フルスタックエンジニア
+
+cv:
+  headline: "TypeScript / Go バックエンド・フルスタックエンジニア"
+  summary: |
+    Webエンジニアとして約9年の実務経験を持ち、B2B SaaSのバックエンド設計・API開発・フロントエンド実装・AWSインフラ運用まで一貫して担当。直近の株式会社架空テックでは決済・請求ドメインのテックリードとして、モノリスからの段階的サービス分離、PostgreSQLクエリ最適化、テスト・デプロイ自動化を推進し、障害件数の削減と開発リードタイム短縮を実現してきました。
+    ビジネス要件の曖昧さを整理してデータモデルへ落とし込む設計力と、チーム全体が安全に変更を届けられる仕組みづくりを強みとしています。
+
+  skillMatrix:
+    - category: "言語"
+      items: "TypeScript / Go / SQL / Python"
+      duration: "約6〜9年"
+      proficiency: "本番大規模API・バッチ・フロントエンドの設計・実装・コードレビューを主導"
+    - category: "フレームワーク"
+      items: "Node.js / NestJS / React / Next.js / Echo"
+      duration: "約5年"
+      proficiency: "新規サービスのアーキテクチャ選定からパフォーマンスチューニングまで対応"
+    - category: "DB / ストレージ"
+      items: "PostgreSQL / MySQL / Redis / DynamoDB"
+      duration: "約8年"
+      proficiency: "スキーマ設計・実行計画解析・無停止マイグレーション・ロック競合解消を実施"
+    - category: "クラウド / インフラ"
+      items: "AWS (ECS / RDS / SQS / Lambda) / Terraform / Docker"
+      duration: "約6年"
+      proficiency: "IaCによる本番環境構築、オートスケーリング設計、コスト最適化を担当"
+    - category: "観測性 / CI"
+      items: "Datadog / OpenTelemetry / GitHub Actions / Vitest"
+      duration: "約5年"
+      proficiency: "SLI/SLO定義、分散トレーシング導入、CI実行時間短縮と自動リリースを構築"
+
+  experiences:
+    - company: "株式会社架空テック"
+      period:
+        start: "2021-04"
+        end: "現在"
+      employmentType: "正社員"
+      businessDescription: "法人向けサブスクリプション請求・会計連携SaaSの開発・運営"
+      capital: "3億円"
+      employees: "210名"
+      engagements:
+        - period:
+            start: "2023-04"
+            end: "現在"
+          title: "請求・決済基盤のリアーキテクチャおよび性能改善"
+          challenge: "月末の請求バッチ集中時にPostgreSQLのロック競合とタイムアウトが多発し、請求書発行遅延と手動リカバリが月平均3件発生していた。"
+          actions:
+            - "実行計画とロック待機ログを解析し、請求確定処理とPDF生成・通知処理をSQSベースの非同期ワーカーへ分離"
+            - "冪等キー設計と状態遷移テーブルを導入し、リトライ時の二重請求を構造的に防止"
+            - "DatadogとOpenTelemetryでバッチ処理時間・キュー滞留の監視とアラート基準を整備"
+          results:
+            - "月末請求バッチの処理時間を約140分から22分へ短縮"
+            - "請求遅延に起因する本番インシデントを18ヶ月連続ゼロで維持"
+            - "新料金プラン追加時の開発工数を従来の約半分に削減"
+          scope:
+            - "要件整理・アーキテクチャ設計"
+            - "DB設計・移行"
+            - "Go / TS実装"
+            - "インフラ構築・監視"
+          techStack:
+            - "Go / Echo"
+            - "TypeScript / React"
+            - "PostgreSQL / Redis"
+            - "AWS ECS / SQS / RDS"
+            - "Terraform / Datadog"
+          roleAndTeam: "テックリード\n6名チーム"
+
+        - period:
+            start: "2021-04"
+            end: "2023-03"
+          title: "外部会計ソフト連携APIの新規開発とCI/CD基盤改善"
+          challenge: "顧客ごとに手動CSV出力が必要で導入障壁になっており、また既存リポジトリのCI実行に25分かかりリリース頻度が低下していた。"
+          actions:
+            - "外部会計APIとの差分同期ワーカーとレート制限リトライ機構をTypeScriptで設計・実装"
+            - "テスト並列化・依存キャッシュ・差分ビルドを導入し、デプロイ承認フローを整理"
+          results:
+            - "連携機能導入社数が1年で320社を突破し、主要アップセル要因に貢献"
+            - "CI実行時間を25分から6分へ短縮し、デプロイ頻度を週1回から毎日へ向上"
+          scope:
+            - "API設計・実装"
+            - "フロントエンド実装"
+            - "CI/CD構築"
+          techStack:
+            - "TypeScript / NestJS"
+            - "Next.js / React"
+            - "PostgreSQL"
+            - "GitHub Actions"
+          roleAndTeam: "シニアエンジニア\n4名チーム"
+
+    - company: "株式会社サンプルシステムズ"
+      period:
+        start: "2017-04"
+        end: "2021-03"
+      employmentType: "正社員"
+      businessDescription: "受託Webシステム開発および自社業務パッケージ開発"
+      capital: "8,000万円"
+      employees: "95名"
+      engagements:
+        - period:
+            start: "2019-01"
+            end: "2021-03"
+          title: "物流企業向け在庫・出荷管理Webシステムの刷新"
+          challenge: "老朽化したレガシーシステムの保守コストが増大し、倉庫現場のハンディ端末連携で遅延が起きていた。"
+          actions:
+            - "現行テーブルの整合性課題を棚卸しし、在庫引当ロジックをトランザクション境界ごとに再設計"
+            - "段階リリース計画を策定し、旧システムと並行稼働させながらデータ移行ツールを実装"
+          results:
+            - "出荷検品APIのp95レイテンシを1.2秒から180msへ改善"
+            - "主要3拠点での無停止切替を計画通りに完了"
+          scope:
+            - "詳細設計"
+            - "バックエンド・DB実装"
+            - "移行ツール開発"
+          techStack:
+            - "TypeScript / Node.js"
+            - "React"
+            - "MySQL"
+            - "AWS EC2 / RDS"
+          roleAndTeam: "サブリーダー\n5名チーム"
+
+        - period:
+            start: "2017-04"
+            end: "2018-12"
+          title: "顧客ポータルサイトの新規構築および運用保守"
+          challenge: "問い合わせ対応と帳票再発行が電話・メール依存となっており、顧客の待機時間が長かった。"
+          actions:
+            - "認証・権限管理・帳票ダウンロード機能の詳細設計からテストまでを担当"
+            - "手動手順書だったリリース作業をシェルスクリプトと自動テストで標準化"
+          results:
+            - "帳票再発行に関する電話問い合わせ件数を導入後3ヶ月で約40%削減"
+          scope:
+            - "詳細設計"
+            - "実装・単体テスト"
+            - "運用保守"
+          techStack:
+            - "TypeScript / Express"
+            - "MySQL"
+            - "Docker"
+          roleAndTeam: "メンバー\n4名チーム"
+
+  selfPr:
+    - title: "事業要件を壊れにくいデータモデルと状態遷移に落とす設計力"
+      body: "請求・在庫といった整合性が厳しく求められるドメインで、冪等性とトランザクション境界を重視した設計を実践してきました。仕様変更が起きても局所修正で済む構造を選ぶことで、障害ゼロと開発速度の両立を実現しています。"
+    - title: "チームの生産性と信頼性を仕組みで底上げする推進力"
+      body: "CIの25分から6分への高速化や監視基盤の標準化など、個人の実装に閉じずチーム全体が安心して高頻度デプロイできる環境づくりを継続しています。設計レビューでは背景とトレードオフを言語化し、中堅・若手メンバーの自走支援にも注力しています。"
+
+  outputs:
+    - title: "月末請求バッチを140分から22分に短縮したSQS分離と冪等設計"
+      platform: "Tech Blog"
+      date: "2024-09"
+      url: "https://blog.example.com/hanako-sato/billing-batch-optimization"
+      note: "ロック競合の解析手法と冪等キー設計の実装詳細"
+    - title: "CI実行時間を25分から6分にした現実的な改善ステップ"
+      platform: "Tech Blog"
+      date: "2023-02"
+      url: "https://blog.example.com/hanako-sato/ci-speedup"
+      note: "並列化・キャッシュ・テスト分割の検証結果"
