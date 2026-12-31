@@ -526,22 +526,27 @@ export function renderCvHtml({ profile, version }: CvRenderOptions): string {
     }
 
     .col-period {
-      width: 12.6%;
+      width: 11.4%;
       text-align: left;
       font-size: 8.5pt;
       white-space: nowrap;
     }
 
     .col-main {
-      width: 44.7%;
+      width: 44.5%;
       text-align: left;
       font-size: 9pt;
     }
 
     .col-scope {
-      width: 11.3%;
+      width: 14.8%;
       text-align: left;
       font-size: 9pt;
+    }
+
+    .five-col-table td.col-scope {
+      padding-left: 2.5pt;
+      padding-right: 2.5pt;
     }
 
     .col-tech {
@@ -551,9 +556,14 @@ export function renderCvHtml({ profile, version }: CvRenderOptions): string {
     }
 
     .col-role {
-      width: 15.7%;
+      width: 13.6%;
       text-align: left;
       font-size: 9pt;
+    }
+
+    .five-col-table td.col-role {
+      padding-left: 3pt;
+      padding-right: 3pt;
     }
 
     .item-title {

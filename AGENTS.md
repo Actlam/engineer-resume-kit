@@ -23,6 +23,7 @@
 
 ## 主要コマンド
 - 初回ブラウザ準備: `pnpm run setup:browser`
+- プロフィール初期作成: `pnpm init:profile --mode experienced`（または `--mode career-change`）
 - ビルド（PDF + Word 同時出力 & `output/HISTORY.md` 更新）:
   - 初回 / 同じ版の再生成: `pnpm build --note "初版作成"`
   - 版番号を1つ上げて生成（`v0.01` -> `v0.02`）: `pnpm build --bump --note "個人開発欄を追記"`
