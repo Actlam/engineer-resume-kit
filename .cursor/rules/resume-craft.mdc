@@ -1,0 +1,14 @@
+---
+description: エンジニア転職向けの履歴書・職務経歴書（PDF & Word .docx）の作成・推敲・同時ビルド・画像目視検品ルール
+alwaysApply: true
+---
+
+# engineer-resume-kit (Cursor Rule)
+
+このリポジトリでの作業ルールとコマンド仕様は [AGENTS.md](../../AGENTS.md) を正本としています。
+
+利用者から「履歴書・職務経歴書を作りたい」「ブラッシュアップしたい」「素材から整理したい」と依頼されたら、必ず以下のスキル手順と推敲ルールを読み込んで一気通貫で進めてください。
+
+- ワークフロー: [`.agents/skills/resume-craft/SKILL.md`](../../.agents/skills/resume-craft/SKILL.md)
+- 推敲ルール: [`.agents/skills/resume-craft/references/writing-rules.md`](../../.agents/skills/resume-craft/references/writing-rules.md)
+- 深掘り質問集: [`.agents/skills/resume-craft/references/interview-prompts.md`](../../.agents/skills/resume-craft/references/interview-prompts.md)
