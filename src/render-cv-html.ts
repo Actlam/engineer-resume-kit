@@ -111,12 +111,23 @@ function renderExperiencesSection(
             )
             .join("");
 
+          const linksHtml =
+            eng.links.length > 0
+              ? `<div class="cell-links">${eng.links
+                  .map(
+                    (link) =>
+                      `<div>${escapeHtml(link.label)}：<a href="${escapeHtml(link.url)}">${escapeHtml(link.url)}</a></div>`,
+                  )
+                  .join("")}</div>`
+              : "";
+
           return `<tr>
               <td class="col-period">${escapeHtml(startLine)}<br>${escapeHtml(tildeLine)}<br>${escapeHtml(endLine)}</td>
               <td class="col-main">
                 <div class="item-title">${escapeHtml(eng.title)}</div>
                 <p class="item-overview">${escapeHtml(eng.overview)}</p>
                 ${topicsHtml}
+                ${linksHtml}
               </td>
               <td class="col-scope">${renderPlainLines(eng.scope)}</td>
               <td class="col-tech">${renderPlainLines(eng.techStack)}</td>
@@ -168,6 +179,16 @@ export function renderCvHtml({ profile, version }: CvRenderOptions): string {
   const updatedFormatted = formatJapaneseDate(meta.updatedDate);
   const docTitle = `職務経歴書_${resolveFileNameLabel(profile)}_${version}`;
   const overviewRows = resolveCareerOverviewRows(profile);
+
+  const personalLinksHtml =
+    personal.links.length > 0
+      ? personal.links
+          .map(
+            (link) =>
+              `<div class="doc-meta-link">${escapeHtml(link.label)}：<a href="${escapeHtml(link.url)}">${escapeHtml(link.url)}</a></div>`,
+          )
+          .join("\n      ")
+      : "";
 
   const summaryHtml = splitParagraphs(cv.summary)
     .map((p) => `<p>${escapeHtml(p)}</p>`)
@@ -285,7 +306,13 @@ export function renderCvHtml({ profile, version }: CvRenderOptions): string {
       font-weight: 400;
       color: #000000;
       line-height: 1.5;
-      margin-bottom: 5mm;
+      margin-bottom: 4.5mm;
+    }
+
+    .doc-meta-link {
+      font-size: 8.5pt;
+      line-height: 1.4;
+      overflow-wrap: anywhere;
     }
 
     .cv-section {
@@ -625,6 +652,7 @@ export function renderCvHtml({ profile, version }: CvRenderOptions): string {
     <div class="doc-meta-right">
       <div>${escapeHtml(updatedFormatted)}現在</div>
       <div>氏名：${escapeHtml(personal.fullName)}</div>
+      ${personalLinksHtml}
     </div>
 
     <section class="cv-section summary-box">

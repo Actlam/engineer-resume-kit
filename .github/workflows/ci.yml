@@ -35,6 +35,10 @@ jobs:
       - name: Typecheck
         run: pnpm typecheck
 
+      - name: Enforce privacy guard on public repositories
+        if: ${{ !github.event.repository.private }}
+        run: pnpm verify --privacy-only --strict-public
+
       - name: Run unit & E2E tests
         run: pnpm test
 

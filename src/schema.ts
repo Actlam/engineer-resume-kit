@@ -207,6 +207,7 @@ const engagementSchema = z.object({
   scope: z.array(nonEmptyText).min(1, "担当業務を1つ以上記載してください"),
   techStack: z.array(nonEmptyText).min(1, "環境・言語または活用ツールを1つ以上記載してください"),
   roleAndTeam: nonEmptyText,
+  links: z.array(linkSchema).default([]),
 });
 
 const experienceSchema = z.object({

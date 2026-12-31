@@ -1,6 +1,8 @@
 import { readdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 
+export const HISTORY_FILENAME = "HISTORY.md";
+
 const VERSION_RE = /^v(\d+)\.(\d{2,})$/;
 const FILE_VERSION_RE = /_(v\d+\.\d{2,})\.(?:pdf|docx)$/;
 
@@ -119,13 +121,15 @@ function extractMarkdownLinks(cell: string): { pdf?: string; docx?: string } {
 export async function detectLatestVersion(outputDir: string): Promise<string | null> {
   const versions = new Set<string>();
 
-  try {
-    const readme = await readFile(path.join(outputDir, "README.md"), "utf8");
-    for (const row of parseHistoryTable(readme)) {
-      versions.add(row.version);
+  for (const historyFile of [HISTORY_FILENAME, "README.md"]) {
+    try {
+      const content = await readFile(path.join(outputDir, historyFile), "utf8");
+      for (const row of parseHistoryTable(content)) {
+        versions.add(row.version);
+      }
+    } catch {
+      // History file does not exist yet
     }
-  } catch {
-    // README.md does not exist yet
   }
 
   try {
@@ -161,7 +165,7 @@ function sanitizeTableCell(text: string): string {
   return text.replaceAll("|", "｜").replace(/\r?\n/g, " ").trim();
 }
 
-export function renderOutputReadme(rows: readonly VersionHistoryRow[]): string {
+export function renderOutputHistory(rows: readonly VersionHistoryRow[]): string {
   const sorted = [...rows].sort((a, b) => compareVersions(b.version, a.version));
   const tableLines = sorted.map((row) => {
     const resumeLinks = [
@@ -180,16 +184,9 @@ export function renderOutputReadme(rows: readonly VersionHistoryRow[]): string {
   });
 
   return [
-    "# 出力ドキュメント一覧 (`output/`)",
+    "# 生成ドキュメント版一覧 (`output/HISTORY.md`)",
     "",
-    "`pnpm build` を実行すると、このディレクトリに同じ版番号で以下 4 ファイルが生成され、下部の版一覧表が自動更新されます。",
-    "",
-    "- `履歴書_<氏名>_v0.01.pdf` / `.docx`",
-    "- `職務経歴書_<氏名>_v0.01.pdf` / `.docx`",
-    "",
-    "> **プライバシー保護**: 初期設定では `.gitignore` により `*.pdf` / `*.docx` / `renders/*` は Git の追跡対象外です。Private リポジトリで自分の版履歴を Git 管理したい場合は、ルート [README.md](../README.md) の手順を参照してください。",
-    "",
-    "## 版一覧",
+    "`pnpm build` により自動更新される版履歴です（初期設定で `.gitignore` 除外対象）。",
     "",
     "| 版 | 日付 | 変更内容 | 履歴書 | 職務経歴書 |",
     "| --- | --- | --- | --- | --- |",
@@ -198,22 +195,28 @@ export function renderOutputReadme(rows: readonly VersionHistoryRow[]): string {
   ].join("\n");
 }
 
-export async function updateOutputReadme(
+export async function updateOutputHistory(
   outputDir: string,
   newRow: VersionHistoryRow,
 ): Promise<string> {
-  const readmePath = path.join(outputDir, "README.md");
+  const historyPath = path.join(outputDir, HISTORY_FILENAME);
   let existingRows: VersionHistoryRow[] = [];
   try {
-    const current = await readFile(readmePath, "utf8");
+    const current = await readFile(historyPath, "utf8");
     existingRows = parseHistoryTable(current);
   } catch {
-    existingRows = [];
+    // Migrate legacy rows from output/README.md on first write if present
+    try {
+      const legacyReadme = await readFile(path.join(outputDir, "README.md"), "utf8");
+      existingRows = parseHistoryTable(legacyReadme);
+    } catch {
+      existingRows = [];
+    }
   }
 
   const merged = existingRows.filter((row) => row.version !== newRow.version);
   merged.push(newRow);
-  const content = renderOutputReadme(merged);
-  await writeFile(readmePath, content, "utf8");
-  return readmePath;
+  const content = renderOutputHistory(merged);
+  await writeFile(historyPath, content, "utf8");
+  return historyPath;
 }

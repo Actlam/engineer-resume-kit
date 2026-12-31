@@ -6,7 +6,7 @@ import { parseArgs } from "node:util";
 import { promisify } from "node:util";
 import * as pdfjsLib from "pdfjs-dist/legacy/build/pdf.mjs";
 import { chromium } from "playwright";
-import { detectLatestVersion } from "./versioning.js";
+import { detectLatestVersion, parseHistoryTable } from "./versioning.js";
 
 const execFileAsync = promisify(execFile);
 
@@ -391,10 +391,21 @@ export async function inspectPdf(options: {
   };
 }
 
-export async function checkPrivacyGitignore(projectRoot: string): Promise<{
+const ALLOWED_TRACKED_DATA_PATHS = new Set([
+  "data/profile.career-change.example.yaml",
+  "data/profile.experienced.example.yaml",
+  "inputs/README.md",
+  "output/README.md",
+]);
+
+export async function checkPrivacyGitignore(
+  projectRoot: string,
+  options?: { strictPublic?: boolean },
+): Promise<{
   errors: string[];
   warnings: string[];
 }> {
+  const strictPublic = options?.strictPublic ?? false;
   const errors: string[] = [];
   const warnings: string[] = [];
 
@@ -408,10 +419,12 @@ export async function checkPrivacyGitignore(projectRoot: string): Promise<{
 
   const protectedSamples = [
     "data/profile.yaml",
+    "data/profile.personal.local.yaml",
     "inputs/personal-memo.txt",
     "data/photos/id.jpg",
     "output/履歴書_test_v0.01.pdf",
     "output/職務経歴書_test_v0.01.docx",
+    "output/HISTORY.md",
     "output/renders/page-01.png",
   ];
 
@@ -419,7 +432,12 @@ export async function checkPrivacyGitignore(projectRoot: string): Promise<{
   try {
     await execFileAsync("git", ["rev-parse", "--is-inside-work-tree"], { cwd: projectRoot });
   } catch {
-    warnings.push("Git リポジトリ外のため git check-ignore による検証をスキップしました");
+    const msg = "Git リポジトリ外のため git check-ignore による検証を実行できませんでした";
+    if (strictPublic) {
+      errors.push(`Public リポジトリ保護エラー: ${msg}`);
+    } else {
+      warnings.push(msg);
+    }
     return { errors, warnings };
   }
 
@@ -429,31 +447,69 @@ export async function checkPrivacyGitignore(projectRoot: string): Promise<{
         cwd: projectRoot,
       });
     } catch {
-      warnings.push(
-        `.gitignore で "${samplePath}" が除外されていません（Privateリポジトリで意図的に管理している場合は問題ありません）`,
-      );
+      if (strictPublic) {
+        errors.push(
+          `Public リポジトリ保護エラー: .gitignore で "${samplePath}" が除外されていません`,
+        );
+      } else {
+        warnings.push(
+          `.gitignore で "${samplePath}" が除外されていません（Privateリポジトリで意図的に管理している場合は問題ありません）`,
+        );
+      }
     }
   }
 
-  // Check if any real personal file is currently tracked in git
+  // Check if any real personal file or generated document is currently tracked in git
   try {
     const { stdout } = await execFileAsync(
       "git",
-      ["ls-files", "data/profile.yaml", "data/photos", "inputs"],
+      ["-c", "core.quotePath=false", "ls-files", "data", "inputs", "output"],
       { cwd: projectRoot },
     );
     const trackedSensitive = stdout
       .split(/\r?\n/)
       .map((line) => line.trim())
-      .filter((line) => line.length > 0 && !line.endsWith(".gitkeep") && line !== "inputs/README.md");
+      .filter(
+        (line) =>
+          line.length > 0 &&
+          !line.endsWith(".gitkeep") &&
+          !ALLOWED_TRACKED_DATA_PATHS.has(line),
+      );
 
     if (trackedSensitive.length > 0) {
-      warnings.push(
-        `個人情報になり得るファイルが Git 追跡対象に含まれています（Public リポジトリへ push しないよう注意）: ${trackedSensitive.join(", ")}`,
-      );
+      if (strictPublic) {
+        errors.push(
+          `Public リポジトリ保護エラー: 個人情報または生成物が Git 追跡対象に含まれています（直ちに削除し履歴から除去してください）: ${trackedSensitive.join(", ")}`,
+        );
+      } else {
+        warnings.push(
+          `個人情報になり得るファイルが Git 追跡対象に含まれています（Public リポジトリへ push しないよう注意）: ${trackedSensitive.join(", ")}`,
+        );
+      }
+    }
+  } catch (err) {
+    const detail = err instanceof Error ? err.message : String(err);
+    if (strictPublic) {
+      errors.push(`Public リポジトリ保護エラー: git ls-files の実行に失敗しました (${detail})`);
+    } else {
+      warnings.push(`git ls-files による追跡ファイル確認をスキップしました (${detail})`);
+    }
+  }
+
+  // Detect legacy personal version rows accidentally left in tracked output/README.md
+  try {
+    const outputReadme = await readFile(path.join(projectRoot, "output", "README.md"), "utf8");
+    if (parseHistoryTable(outputReadme).length > 0) {
+      const msg =
+        '追跡対象の "output/README.md" にビルド版履歴行が含まれています（氏名の誤コミットを防ぐため output/HISTORY.md へ移行してください）';
+      if (strictPublic) {
+        errors.push(`Public リポジトリ保護エラー: ${msg}`);
+      } else {
+        warnings.push(msg);
+      }
     }
   } catch {
-    // Ignore git ls-files errors in non-standard worktrees
+    // output/README.md is optional
   }
 
   return { errors, warnings };
@@ -465,6 +521,7 @@ export async function verifyOutputs(options: {
   version?: string;
   allowExample?: boolean;
   maxCvPages?: number;
+  strictPublic?: boolean;
 }): Promise<VerifySummary> {
   const outputAbs = path.resolve(options.projectRoot, options.outputDir);
   const rendersDir = path.join(outputAbs, "renders");
@@ -503,7 +560,9 @@ export async function verifyOutputs(options: {
     maxCvPages: options.maxCvPages,
   });
 
-  const privacy = await checkPrivacyGitignore(options.projectRoot);
+  const privacy = await checkPrivacyGitignore(options.projectRoot, {
+    strictPublic: options.strictPublic,
+  });
   const documents = [resumeResult, cvResult];
   const hasErrors =
     privacy.errors.length > 0 || documents.some((doc) => doc.errors.length > 0);
@@ -524,6 +583,8 @@ async function runCli(): Promise<void> {
       version: { type: "string", short: "v" },
       "output-dir": { type: "string", short: "o", default: "output" },
       "allow-example": { type: "boolean", default: false },
+      "privacy-only": { type: "boolean", default: false },
+      "strict-public": { type: "boolean", default: false },
       "max-cv-pages": { type: "string" },
       help: { type: "boolean", short: "h", default: false },
     },
@@ -538,11 +599,34 @@ async function runCli(): Promise<void> {
         "  -v, --version <vX.YY>    検証対象の版番号 (省略時は最新版を自動検出)",
         "  -o, --output-dir <dir>   出力先ディレクトリ (default: output)",
         "      --allow-example      サンプルデータ（山田太郎・example.com等）の残存チェックを許可",
+        "      --privacy-only       .gitignore と追跡ファイルの個人情報保護チェックのみを実行",
+        "      --strict-public      Publicリポジトリ基準で保護解除や個人データ追跡をエラー扱いにする",
         "      --max-cv-pages <n>   職務経歴書の警告しきい値ページ数 (default: 3)",
         "  -h, --help               このヘルプを表示",
         "",
       ].join("\n"),
     );
+    return;
+  }
+
+  if (values["privacy-only"]) {
+    const privacy = await checkPrivacyGitignore(process.cwd(), {
+      strictPublic: values["strict-public"],
+    });
+    const lines: string[] = ["=== プライバシー・.gitignore 保護チェック ==="];
+    if (privacy.errors.length === 0 && privacy.warnings.length === 0) {
+      lines.push("  - OK（個人データ・出力物は .gitignore で保護されています）");
+    } else {
+      for (const w of privacy.warnings) lines.push(`  [WARN] ${w}`);
+      for (const e of privacy.errors) lines.push(`  [ERROR] ${e}`);
+    }
+    if (privacy.errors.length > 0) {
+      lines.push("結果: FAIL");
+      process.exitCode = 1;
+    } else {
+      lines.push("結果: PASS");
+    }
+    process.stdout.write(`${lines.join("\n")}\n`);
     return;
   }
 
@@ -552,6 +636,7 @@ async function runCli(): Promise<void> {
     projectRoot: process.cwd(),
     version: values.version,
     allowExample: values["allow-example"],
+    strictPublic: values["strict-public"],
     maxCvPages: Number.isFinite(maxCvPages) ? maxCvPages : undefined,
   });
 
