@@ -6,7 +6,7 @@ import { parseArgs } from "node:util";
 import { promisify } from "node:util";
 import * as pdfjsLib from "pdfjs-dist/legacy/build/pdf.mjs";
 import { chromium } from "playwright";
-import { detectLatestVersion } from "./versioning.js";
+import { detectLatestVersion, parseHistoryTable } from "./versioning.js";
 
 const execFileAsync = promisify(execFile);
 
@@ -419,6 +419,7 @@ export async function checkPrivacyGitignore(
 
   const protectedSamples = [
     "data/profile.yaml",
+    "data/profile.personal.local.yaml",
     "inputs/personal-memo.txt",
     "data/photos/id.jpg",
     "output/履歴書_test_v0.01.pdf",
@@ -431,7 +432,12 @@ export async function checkPrivacyGitignore(
   try {
     await execFileAsync("git", ["rev-parse", "--is-inside-work-tree"], { cwd: projectRoot });
   } catch {
-    warnings.push("Git リポジトリ外のため git check-ignore による検証をスキップしました");
+    const msg = "Git リポジトリ外のため git check-ignore による検証を実行できませんでした";
+    if (strictPublic) {
+      errors.push(`Public リポジトリ保護エラー: ${msg}`);
+    } else {
+      warnings.push(msg);
+    }
     return { errors, warnings };
   }
 
@@ -455,9 +461,11 @@ export async function checkPrivacyGitignore(
 
   // Check if any real personal file or generated document is currently tracked in git
   try {
-    const { stdout } = await execFileAsync("git", ["ls-files", "data", "inputs", "output"], {
-      cwd: projectRoot,
-    });
+    const { stdout } = await execFileAsync(
+      "git",
+      ["-c", "core.quotePath=false", "ls-files", "data", "inputs", "output"],
+      { cwd: projectRoot },
+    );
     const trackedSensitive = stdout
       .split(/\r?\n/)
       .map((line) => line.trim())
@@ -479,8 +487,29 @@ export async function checkPrivacyGitignore(
         );
       }
     }
+  } catch (err) {
+    const detail = err instanceof Error ? err.message : String(err);
+    if (strictPublic) {
+      errors.push(`Public リポジトリ保護エラー: git ls-files の実行に失敗しました (${detail})`);
+    } else {
+      warnings.push(`git ls-files による追跡ファイル確認をスキップしました (${detail})`);
+    }
+  }
+
+  // Detect legacy personal version rows accidentally left in tracked output/README.md
+  try {
+    const outputReadme = await readFile(path.join(projectRoot, "output", "README.md"), "utf8");
+    if (parseHistoryTable(outputReadme).length > 0) {
+      const msg =
+        '追跡対象の "output/README.md" にビルド版履歴行が含まれています（氏名の誤コミットを防ぐため output/HISTORY.md へ移行してください）';
+      if (strictPublic) {
+        errors.push(`Public リポジトリ保護エラー: ${msg}`);
+      } else {
+        warnings.push(msg);
+      }
+    }
   } catch {
-    // Ignore git ls-files errors in non-standard worktrees
+    // output/README.md is optional
   }
 
   return { errors, warnings };

@@ -205,7 +205,13 @@ export async function updateOutputHistory(
     const current = await readFile(historyPath, "utf8");
     existingRows = parseHistoryTable(current);
   } catch {
-    existingRows = [];
+    // Migrate legacy rows from output/README.md on first write if present
+    try {
+      const legacyReadme = await readFile(path.join(outputDir, "README.md"), "utf8");
+      existingRows = parseHistoryTable(legacyReadme);
+    } catch {
+      existingRows = [];
+    }
   }
 
   const merged = existingRows.filter((row) => row.version !== newRow.version);

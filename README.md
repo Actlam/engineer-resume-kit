@@ -113,7 +113,7 @@ pnpm verify --allow-example
 | `pnpm run setup:browser` | PDF 生成用の Playwright Chromium をインストール |
 | `pnpm build [--input <yaml>] [--bump] [--note "<変更内容>"]` | YAML を検証し、履歴書・職務経歴書の PDF / Word を生成して `output/HISTORY.md` を更新 |
 | `pnpm build:examples` | `docs/examples/` 内の公式サンプル PDF と README 掲載用プレビュー PNG を再生成 |
-| `pnpm verify [--version v0.01] [--allow-example] [--privacy-only] [--strict-public]` | 生成された PDF / Word と個人情報保護設定を自動検品し、`output/renders/` に各ページの PNG を出力 |
+| `pnpm verify [--version v0.01] [--allow-example] [--privacy-only] [--strict-public]` | 生成された PDF / Word を自動検品して `output/renders/` に PNG を出力（`--privacy-only` 指定時は個人情報保護設定のみ検査） |
 | `pnpm test` | スキーマ・HTML/DOCX 生成・版管理ロジックの自動テスト（Vitest）を実行 |
 | `pnpm typecheck` | TypeScript の型チェックを実行 |
 

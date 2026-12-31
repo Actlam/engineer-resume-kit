@@ -312,6 +312,7 @@ export function renderCvHtml({ profile, version }: CvRenderOptions): string {
     .doc-meta-link {
       font-size: 8.5pt;
       line-height: 1.4;
+      overflow-wrap: anywhere;
     }
 
     .cv-section {
