@@ -64,11 +64,11 @@ const SKILL_YEARS_W = 1890;
 const SKILL_LEVEL_W = 5151;
 
 // Detail 5-col widths (sum = 9921)
-const COL_PERIOD_W = 1131;
-const COL_MAIN_W = 4415;
-const COL_SCOPE_W = 1468;
+const COL_PERIOD_W = 1210;
+const COL_MAIN_W = 4395;
+const COL_SCOPE_W = 1428;
 const COL_TECH_W = 1558;
-const COL_ROLE_W = 1349;
+const COL_ROLE_W = 1330;
 
 const SKILL_CELL_MARGINS = { top: 38, bottom: 38, left: 100, right: 100 };
 const DETAIL_CELL_MARGINS = { top: 50, bottom: 50, left: 70, right: 70 };
@@ -183,8 +183,8 @@ function fiveColDataRow(options: {
     (line) =>
       new Paragraph({
         alignment: AlignmentType.LEFT,
-        spacing: { after: 15, line: 260 },
-        children: [run(line, { size: 18 })],
+        spacing: { after: 15, line: 250 },
+        children: [run(line, { size: 17 })],
       }),
   );
 

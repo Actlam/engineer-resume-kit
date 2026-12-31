@@ -1,8 +1,11 @@
+import { execFile } from "node:child_process";
 import { access, copyFile } from "node:fs/promises";
 import path from "node:path";
 import { createInterface } from "node:readline/promises";
 import { fileURLToPath } from "node:url";
-import { parseArgs } from "node:util";
+import { parseArgs, promisify } from "node:util";
+
+const execFileAsync = promisify(execFile);
 
 export type ProfileMode = "experienced" | "career-change";
 
@@ -17,6 +20,25 @@ export interface InitProfileResult {
   readonly mode: ProfileMode;
   readonly sourcePath: string;
   readonly outputPath: string;
+  readonly isGitIgnored: boolean;
+}
+
+async function checkIsGitIgnored(targetAbs: string, projectRoot: string): Promise<boolean> {
+  try {
+    await execFileAsync("git", ["rev-parse", "--is-inside-work-tree"], { cwd: projectRoot });
+  } catch {
+    return false;
+  }
+  try {
+    const rel = path.relative(projectRoot, targetAbs);
+    if (rel.startsWith("..") || path.isAbsolute(rel)) return false;
+    await execFileAsync("git", ["check-ignore", "--quiet", "--no-index", rel], {
+      cwd: projectRoot,
+    });
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 async function fileExists(target: string): Promise<boolean> {
@@ -65,11 +87,13 @@ export async function initProfileFile(options: InitProfileOptions): Promise<Init
   }
 
   await copyFile(sourceAbs, outputAbs);
+  const isGitIgnored = await checkIsGitIgnored(outputAbs, options.projectRoot);
 
   return {
     mode: options.mode,
     sourcePath: sourceAbs,
     outputPath: outputAbs,
+    isGitIgnored,
   };
 }
 
@@ -153,11 +177,22 @@ async function runCli(): Promise<void> {
 
   const relOut = path.relative(process.cwd(), result.outputPath);
   const relSrc = path.relative(process.cwd(), result.sourcePath);
+  const protectionLabel = result.isGitIgnored
+    ? "(.gitignore 保護済み)"
+    : "(注意: .gitignore 対象外)";
+  const warningLines = result.isGitIgnored
+    ? []
+    : [
+        "",
+        `  [WARN] "${relOut}" は .gitignore で除外されていません。個人情報を誤って Git にコミットしないよう注意してください。`,
+      ];
+
   process.stdout.write(
     [
       `プロフィール初期ファイルを作成しました (${result.mode})`,
       `  - コピー元: ${relSrc}`,
-      `  - 作成先  : ${relOut} (.gitignore 保護済み)`,
+      `  - 作成先  : ${relOut} ${protectionLabel}`,
+      ...warningLines,
       "",
       "次のステップ:",
       "  1. AI エージェント（Claude Code / Cursor / Codex 等）で開き、ヒアリングしながら書き換える",
