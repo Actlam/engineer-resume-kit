@@ -10,7 +10,7 @@ import { renderCvHtml } from "./render-cv-html.js";
 import { renderResumeDocx } from "./render-resume-docx.js";
 import { renderResumeHtml } from "./render-resume-html.js";
 import { loadProfileFromFile, resolveFileNameLabel, type Profile } from "./schema.js";
-import { resolveNextVersion, updateOutputReadme } from "./versioning.js";
+import { resolveNextVersion, updateOutputHistory } from "./versioning.js";
 
 export interface BuildOptions {
   readonly inputPath: string;
@@ -27,7 +27,7 @@ export interface BuildResult {
   readonly resumeDocxPath: string;
   readonly cvPdfPath: string;
   readonly cvDocxPath: string;
-  readonly readmePath: string;
+  readonly historyPath: string;
 }
 
 async function fileExists(target: string): Promise<boolean> {
@@ -151,7 +151,7 @@ export async function buildDocuments(options: BuildOptions): Promise<BuildResult
     await browser.close();
   }
 
-  const readmePath = await updateOutputReadme(outputAbs, {
+  const historyPath = await updateOutputHistory(outputAbs, {
     version,
     date: profile.meta.updatedDate,
     note: options.note,
@@ -167,7 +167,7 @@ export async function buildDocuments(options: BuildOptions): Promise<BuildResult
     resumeDocxPath,
     cvPdfPath,
     cvDocxPath,
-    readmePath,
+    historyPath,
   };
 }
 
@@ -196,7 +196,7 @@ async function runCli(): Promise<void> {
         "  -o, --output-dir <dir>    出力先ディレクトリ (default: output)",
         "  -b, --bump                版番号を1つ繰り上げる (例: v0.01 -> v0.02)",
         "  -v, --version <vX.YY>     版番号を明示指定する (例: v0.03)",
-        "  -n, --note <text>         output/README.md に記録する変更内容",
+        "  -n, --note <text>         output/HISTORY.md に記録する変更内容",
         "  -h, --help                このヘルプを表示",
         "",
       ].join("\n"),
@@ -221,7 +221,7 @@ async function runCli(): Promise<void> {
       `  - 履歴書 Word: ${rel(result.resumeDocxPath)}`,
       `  - 職務経歴書 PDF : ${rel(result.cvPdfPath)}`,
       `  - 職務経歴書 Word: ${rel(result.cvDocxPath)}`,
-      `  - 版一覧更新 : ${rel(result.readmePath)}`,
+      `  - 版一覧更新 : ${rel(result.historyPath)}`,
       "",
       `次のステップ: pnpm verify --version ${result.version}`,
       "",

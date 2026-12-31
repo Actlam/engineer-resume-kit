@@ -322,6 +322,7 @@ function buildExperienceBlocks(experiences: readonly ExperienceEntry[]): (Paragr
             title: eng.title,
             overview: eng.overview,
             topics: eng.topics,
+            links: eng.links,
           }),
           scope: eng.scope,
           techStack: eng.techStack,
@@ -367,9 +368,17 @@ export async function renderCvDocx({ profile, version }: CvDocxOptions): Promise
     }),
     new Paragraph({
       alignment: AlignmentType.RIGHT,
-      spacing: { after: 140 },
+      spacing: { after: personal.links.length > 0 ? 30 : 140 },
       children: [run(`氏名：${personal.fullName}`, { size: 20 })], // 10pt
     }),
+    ...personal.links.map(
+      (link, idx) =>
+        new Paragraph({
+          alignment: AlignmentType.RIGHT,
+          spacing: { after: idx === personal.links.length - 1 ? 140 : 20 },
+          children: [run(`${link.label}：`, { size: 17 }), linkRun(link.url, link.url, 17)],
+        }),
+    ),
   ];
 
   // ■職務概要

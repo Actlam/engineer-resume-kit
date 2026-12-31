@@ -61,7 +61,9 @@ describe("HTML and DOCX renderers", () => {
     expect(cvHtml).not.toContain("#1e3a5f");
     expect(cvHtml).toContain("#e4e4e4");
     expect(cvHtml).toContain("#e6e6e6");
-    // Clickable GitHub & Demo links
+    // Clickable personal links in page-1 header + project GitHub & Demo links
+    expect(cvHtml).toContain('href="https://github.com/example-taro-yamada"');
+    expect(cvHtml).toContain('href="https://zenn.dev/example_taro"');
     expect(cvHtml).toContain('href="https://github.com/example-taro-yamada/onboard-flow"');
     expect(cvHtml).toContain('href="https://onboard-flow.example.com"');
     // Narrow role column strictly left-aligned
@@ -78,6 +80,8 @@ describe("HTML and DOCX renderers", () => {
     expect(cvHtml).toContain("■登壇・技術記事");
     expect(cvHtml).toContain("株式会社架空テック");
     expect(cvHtml).toContain("株式会社サンプルシステムズ");
+    expect(cvHtml).toContain('href="https://github.com/example-hanako-sato"');
+    expect(cvHtml).toContain('href="https://blog.example.com/hanako-sato"');
   });
 
   it("generates valid DOCX archives for both resume and CV", async () => {

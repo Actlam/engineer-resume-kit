@@ -93,7 +93,7 @@ pnpm verify --allow-example
 - **単一ソース（YAML）で 4 ファイル同時生成**
   - `output/履歴書_<氏名>_v0.01.pdf` / `.docx`
   - `output/職務経歴書_<氏名>_v0.01.pdf` / `.docx`
-  - `output/README.md` の版一覧表（新しい順）を自動更新
+  - `output/HISTORY.md` の版一覧表（新しい順）を自動更新
 - **未経験→エンジニア転職の第一級サポート（`mode: "career-change"`）**
   - 純モノクローム（`#000000`＋ニュートラルグレー見出し＋実線外枠×点線縦仕切り）の引き締まった実務ビジネス組版
   - 1ページ目に「職務概要」「職務経歴 概略（2列）」「スキルレベル・経験年数（3列）」をまとめ、2ページ目から「個人開発・業務改善実績」「職務経歴」の5列テーブルと「得意分野・経験」「自己PR」「技術記事・アウトプット」を配置
@@ -111,9 +111,9 @@ pnpm verify --allow-example
 | コマンド | 説明 |
 | --- | --- |
 | `pnpm run setup:browser` | PDF 生成用の Playwright Chromium をインストール |
-| `pnpm build [--input <yaml>] [--bump] [--note "<変更内容>"]` | YAML を検証し、履歴書・職務経歴書の PDF / Word を生成して `output/README.md` を更新 |
+| `pnpm build [--input <yaml>] [--bump] [--note "<変更内容>"]` | YAML を検証し、履歴書・職務経歴書の PDF / Word を生成して `output/HISTORY.md` を更新 |
 | `pnpm build:examples` | `docs/examples/` 内の公式サンプル PDF と README 掲載用プレビュー PNG を再生成 |
-| `pnpm verify [--version v0.01] [--allow-example]` | 生成された PDF / Word を自動検品し、`output/renders/` に各ページの PNG を出力 |
+| `pnpm verify [--version v0.01] [--allow-example] [--privacy-only] [--strict-public]` | 生成された PDF / Word と個人情報保護設定を自動検品し、`output/renders/` に各ページの PNG を出力 |
 | `pnpm test` | スキーマ・HTML/DOCX 生成・版管理ロジックの自動テスト（Vitest）を実行 |
 | `pnpm typecheck` | TypeScript の型チェックを実行 |
 
@@ -127,7 +127,7 @@ pnpm verify --allow-example
 - `inputs/*`（`inputs/README.md` と `inputs/.gitkeep` を除く）
 - `data/profile.yaml`、`data/profile.*.local.yaml`
 - `data/photos/*`（`.gitkeep` を除く）
-- `output/*.pdf`、`output/*.docx`、`output/renders/*`
+- `output/*.pdf`、`output/*.docx`、`output/HISTORY.md`、`output/renders/*`
 
 ### 自分の Private リポジトリで版履歴も Git 管理したい場合
 リポジトリが **Private であることを必ず確認したうえで**、`.gitignore` から管理したい行をコメントアウトまたは削除してください。
@@ -137,6 +137,7 @@ pnpm verify --allow-example
 # data/profile.yaml
 # output/*.pdf
 # output/*.docx
+# output/HISTORY.md
 ```
 
 > **注意**: 一度でも実データや PDF をコミットしたリポジトリを後から Public に変更すると、過去のコミット履歴から個人情報が露出します。Private 運用のリポジトリは絶対に Public へ変更しないでください。
@@ -155,7 +156,8 @@ pnpm verify --allow-example
 │   └── references/
 │       ├── writing-rules.md               # 推敲ルール集（未経験・経験者）
 │       └── interview-prompts.md           # 強み引き出し用質問集
-├── .claude/skills/resume-craft            # Claude Code 向けスキルリンク
+├── .claude/skills/resume-craft/
+│   └── SKILL.md                           # Claude Code 向けエントリポイント（非symlink）
 ├── inputs/                                # 旧レジュメ・文字起こし置き場（Git除外）
 ├── data/
 │   ├── profile.career-change.example.yaml # 【主役】未経験→エンジニア転職の架空サンプル
@@ -165,7 +167,7 @@ pnpm verify --allow-example
 ├── src/
 │   ├── schema.ts                          # Zod スキーマ・時系列/URL検証・年齢計算
 │   ├── html-utils.ts                      # HTMLエスケープ・画像読み込み
-│   ├── versioning.ts                      # 版番号採番・output/README.md 自動更新
+│   ├── versioning.ts                      # 版番号採番・output/HISTORY.md 自動更新
 │   ├── render-resume-html.ts              # 履歴書 A4 HTML/CSS
 │   ├── render-cv-html.ts                  # 職務経歴書 A4 HTML/CSS
 │   ├── render-resume-docx.ts              # 履歴書 Word (.docx) 生成

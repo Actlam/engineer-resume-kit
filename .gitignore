@@ -15,9 +15,10 @@ data/profile.*.local.yaml
 data/photos/*
 !data/photos/.gitkeep
 
-# Generated resumes, CVs, and rendered inspection images
+# Generated resumes, CVs, version history, and rendered inspection images
 # (To version-control your own outputs in a PRIVATE repository, see README.md)
 output/*.pdf
 output/*.docx
+output/HISTORY.md
 output/renders/*
 !output/renders/.gitkeep

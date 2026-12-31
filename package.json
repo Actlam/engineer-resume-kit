@@ -2,7 +2,12 @@
   "name": "engineer-resume-kit",
   "version": "0.1.0",
   "private": true,
+  "license": "MIT",
   "description": "YAML単一ソースから履歴書・職務経歴書（PDF & Word .docx）を同時生成・自動検品するエンジニア転職向けビルドキット",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/Actlam/engineer-resume-kit.git"
+  },
   "type": "module",
   "packageManager": "pnpm@10.24.0",
   "scripts": {

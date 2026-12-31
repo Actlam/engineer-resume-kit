@@ -11,7 +11,7 @@
 
 ## 絶対に守るルール
 1. **個人情報・プライバシー保護**
-   - `data/profile.yaml`、`data/photos/*`、`inputs/*`（`README.md` と `.gitkeep` を除く）、`output/*.pdf`、`output/*.docx`、`output/renders/*` は初期設定で `.gitignore` 除外されています。
+   - `data/profile.yaml`、`data/photos/*`、`inputs/*`（`README.md` と `.gitkeep` を除く）、`output/*.pdf`、`output/*.docx`、`output/HISTORY.md`、`output/renders/*` は初期設定で `.gitignore` 除外されています。
    - 利用者が明示的に「自分の Private リポジトリで版管理したい」と希望しない限り、実在の個人情報を Git にコミットしないでください。
    - テンプレート本体（コード・ドキュメント・テスト・サンプル YAML）には実在の個人情報を一切含めないでください。
 2. **事実の捏造禁止**
@@ -23,7 +23,7 @@
 
 ## 主要コマンド
 - 初回ブラウザ準備: `pnpm run setup:browser`
-- ビルド（PDF + Word 同時出力 & `output/README.md` 更新）:
+- ビルド（PDF + Word 同時出力 & `output/HISTORY.md` 更新）:
   - 初回 / 同じ版の再生成: `pnpm build --note "初版作成"`
   - 版番号を1つ上げて生成（`v0.01` -> `v0.02`）: `pnpm build --bump --note "個人開発欄を追記"`
   - サンプルで試す: `pnpm build --input data/profile.career-change.example.yaml --note "サンプル確認"`
@@ -42,4 +42,4 @@
 - `data/profile.career-change.example.yaml`: 未経験→エンジニア転職の架空サンプル
 - `data/profile.experienced.example.yaml`: 経験者エンジニアの架空サンプル
 - `src/`: スキーマ検証・HTML/DOCXレンダラー・ビルド/検品 CLI
-- `output/`: 生成された PDF / `.docx` / 版一覧 `README.md` / 検品用 PNG (`output/renders/`)
+- `output/`: 生成された PDF / `.docx` / 版一覧 `HISTORY.md` / 検品用 PNG (`output/renders/`)
