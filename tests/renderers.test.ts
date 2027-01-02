@@ -1,11 +1,12 @@
+import { layoutDocument } from "docx/layout";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
-import { renderCvDocx } from "../src/render-cv-docx.js";
+import { buildCvDocxDocument, renderCvDocx } from "../src/render-cv-docx.js";
 import { renderCvHtml } from "../src/render-cv-html.js";
-import { renderResumeDocx } from "../src/render-resume-docx.js";
+import { buildResumeDocxDocument, renderResumeDocx } from "../src/render-resume-docx.js";
 import { renderResumeHtml } from "../src/render-resume-html.js";
-import { loadProfileFromFile } from "../src/schema.js";
+import { loadProfileFromFile, type Profile } from "../src/schema.js";
 
 const projectRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 
@@ -108,5 +109,145 @@ describe("HTML and DOCX renderers", () => {
       expect(buf[2]).toBe(0x03);
       expect(buf[3]).toBe(0x04);
     }
+
+    // Verify Word page layout metrics with Yu Gothic / Arial
+    const resumeLayout = layoutDocument(
+      buildResumeDocxDocument({ profile, version: "v0.01", photo: null }),
+    );
+    expect(resumeLayout.stoppedAt).toBeUndefined();
+    expect(resumeLayout.pages).toHaveLength(1);
+
+    const cvLayout = layoutDocument(buildCvDocxDocument({ profile, version: "v0.01" }));
+    expect(cvLayout.stoppedAt).toBeUndefined();
+    expect(cvLayout.pages.length).toBeGreaterThanOrEqual(2);
+    expect(cvLayout.pages.length).toBeLessThanOrEqual(3);
+
+    const expProfile = await loadProfileFromFile(
+      path.join(projectRoot, "data/profile.experienced.example.yaml"),
+    );
+    const expCvLayout = layoutDocument(
+      buildCvDocxDocument({ profile: expProfile, version: "v0.01" }),
+    );
+    expect(expCvLayout.stoppedAt).toBeUndefined();
+    expect(expCvLayout.pages.length).toBeGreaterThanOrEqual(2);
+    expect(expCvLayout.pages.length).toBeLessThanOrEqual(3);
+  });
+
+  it("hides salary block when resume.salary is omitted and keeps dense histories on 1 page in Word", async () => {
+    const base = await loadProfileFromFile(
+      path.join(projectRoot, "data/profile.experienced.example.yaml"),
+    );
+
+    const directApplyProfile: Profile = {
+      ...base,
+      resume: {
+        ...base.resume,
+        salary: undefined,
+      },
+    };
+
+    const htmlNoSalary = renderResumeHtml({
+      profile: directApplyProfile,
+      version: "v0.01",
+      photo: null,
+    });
+    expect(htmlNoSalary).not.toContain("現職（退職時）の給与");
+    expect(htmlNoSalary).not.toContain("月収のうちの各種手当");
+
+    const layoutNoSalary = layoutDocument(
+      buildResumeDocxDocument({ profile: directApplyProfile, version: "v0.01", photo: null }),
+    );
+    expect(layoutNoSalary.stoppedAt).toBeUndefined();
+    expect(layoutNoSalary.pages).toHaveLength(1);
+
+    // Extensive career history (3 educations + 5 work entries + 5 certifications + salary block)
+    const denseProfile: Profile = {
+      ...base,
+      resume: {
+        ...base.resume,
+        education: [
+          {
+            startYear: 2010,
+            startMonth: 4,
+            endYear: 2013,
+            endMonth: 3,
+            school: "サンプル県立第一高等学校 普通科",
+            status: "卒業",
+          },
+          {
+            startYear: 2013,
+            startMonth: 4,
+            endYear: 2017,
+            endMonth: 3,
+            school: "サンプル工業大学 情報工学部 情報システム学科",
+            status: "卒業",
+          },
+          {
+            startYear: 2017,
+            startMonth: 4,
+            endYear: 2019,
+            endMonth: 3,
+            school: "サンプル工業大学大学院 情報工学研究科 修士課程",
+            status: "修了",
+          },
+        ],
+        workHistory: [
+          {
+            startYear: 2019,
+            startMonth: 4,
+            endYear: 2020,
+            endMonth: 9,
+            company: "株式会社第一システムズ 開発本部（正社員）",
+            status: "離職",
+          },
+          {
+            startYear: 2020,
+            startMonth: 10,
+            endYear: 2022,
+            endMonth: 3,
+            company: "株式会社第二クラウド プラットフォーム部（正社員）",
+            status: "離職",
+          },
+          {
+            startYear: 2022,
+            startMonth: 4,
+            endYear: 2023,
+            endMonth: 9,
+            company: "株式会社第三テック SaaS事業部（正社員）",
+            status: "異動",
+          },
+          {
+            startYear: 2023,
+            startMonth: 10,
+            endYear: 2025,
+            endMonth: 3,
+            company: "株式会社第三テック 基盤技術部（正社員）",
+            status: "離職",
+          },
+          {
+            startYear: 2025,
+            startMonth: 4,
+            company: "株式会社第四デジタル プロダクト開発部（正社員）",
+            status: "現職",
+          },
+        ],
+        certifications: [
+          { year: 2016, month: 6, name: "基本情報技術者試験 合格" },
+          { year: 2017, month: 11, name: "応用情報技術者試験 合格" },
+          { year: 2020, month: 8, name: "AWS Certified Solutions Architect - Associate 取得" },
+          { year: 2022, month: 10, name: "データベーススペシャリスト試験 合格" },
+          { year: 2024, month: 5, name: "Google Cloud Professional Cloud Architect 取得" },
+        ],
+      },
+    };
+
+    const denseHtml = renderResumeHtml({ profile: denseProfile, version: "v0.01", photo: null });
+    expect(denseHtml).toContain("density-ultra-compact");
+
+    const denseLayout = layoutDocument(
+      buildResumeDocxDocument({ profile: denseProfile, version: "v0.01", photo: null }),
+    );
+    expect(denseLayout.stoppedAt).toBeUndefined();
+    expect(denseLayout.pages).toHaveLength(1);
   });
 });

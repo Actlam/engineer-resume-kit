@@ -12,6 +12,7 @@
   "packageManager": "pnpm@10.24.0",
   "scripts": {
     "setup:browser": "playwright install chromium",
+    "init:profile": "tsx src/init-profile.ts",
     "build": "tsx src/build.ts",
     "build:examples": "tsx src/build-examples.ts",
     "verify": "tsx src/verify.ts",

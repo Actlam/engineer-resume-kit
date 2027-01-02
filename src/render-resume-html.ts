@@ -32,9 +32,24 @@ export function renderResumeHtml({ profile, version, photo }: ResumeRenderOption
          <div class="photo-placeholder-sub">縦40mm×横30mm</div>
        </div>`;
 
-  // Block 3: Education rows + 2 blank rows (or 1 if >=3 entries to keep 1 page crisp)
-  const eduBlankCount = resume.education.length <= 2 ? 2 : 1;
-  const eduTotalRows = 1 + resume.education.length + eduBlankCount;
+  // Adaptive density calculation to keep A4 1-page layout even with many history entries
+  const hasSalary = resume.salary !== undefined;
+  const eduCount = resume.education.length;
+  const workCount = Math.max(resume.workHistory.length, 1);
+  const certCount = resume.certifications.length;
+  const certRowCount =
+    hasSalary && eduCount + workCount >= 7 ? Math.max(2, certCount) : Math.max(4, certCount);
+  const contentWeight = eduCount + workCount + certRowCount + (hasSalary ? 5 : 0);
+
+  const densityClass =
+    contentWeight >= 18
+      ? "density-ultra-compact"
+      : contentWeight >= 14
+        ? "density-compact"
+        : "density-normal";
+
+  const eduBlankCount = contentWeight >= 14 ? 0 : eduCount <= 2 ? 2 : 1;
+  const eduTotalRows = 1 + eduCount + eduBlankCount;
 
   const eduDataRowsHtml = resume.education
     .map(
@@ -60,9 +75,9 @@ export function renderResumeHtml({ profile, version, photo }: ResumeRenderOption
         </tr>`;
   }).join("\n");
 
-  // Block 3: Work history rows + 2 blank rows
-  const workBlankCount = resume.workHistory.length <= 3 ? 2 : 1;
-  const workTotalRows = 1 + Math.max(resume.workHistory.length, 1) + workBlankCount;
+  // Block 3: Work history rows + adaptive blank rows
+  const workBlankCount = contentWeight >= 14 ? 0 : workCount <= 3 ? 2 : 1;
+  const workTotalRows = 1 + workCount + workBlankCount;
 
   const workDataRowsHtml =
     resume.workHistory.length === 0
@@ -102,14 +117,51 @@ export function renderResumeHtml({ profile, version, photo }: ResumeRenderOption
         </tr>`;
   }).join("\n");
 
-  // Block 4: Salary
+  // Block 4: Salary (optional: hidden when resume.salary is omitted)
   const sal = resume.salary;
   const other0 = sal?.otherAllowances[0];
   const other1 = sal?.otherAllowances[1];
   const other2 = sal?.otherAllowances[2];
 
-  // Block 5: Certifications (minimum 4 rows)
-  const certRowCount = Math.max(4, resume.certifications.length);
+  const salaryBlockHtml = hasSalary
+    ? `<!-- Block 4: Salary -->
+  <table class="block-table sal-table block-gap">
+    <colgroup>
+      <col style="width: 5.2%;" />
+      <col style="width: 35.8%;" />
+      <col style="width: 35.8%;" />
+      <col style="width: 23.2%;" />
+    </colgroup>
+    <tr>
+      <th rowspan="5" class="v-label">年<br><br>収</th>
+      <th class="gray-hdr">現職（退職時）の給与</th>
+      <th class="gray-hdr">月収のうちの各種手当</th>
+      <th class="gray-hdr">条件備考欄</th>
+    </tr>
+    <tr>
+      <td class="sal-col-a sal-note">＊各種手当を含む（税込）</td>
+      <td class="sal-col-b"><div class="sal-row-flex"><span>残業　手当</span><span><span class="sal-num">${escapeHtml(formatAmount(sal?.overtimeAllowance))}</span>万円</span></div></td>
+      <td class="sal-col-c"><div class="sal-row-flex"><span>見込み残業</span><span><span class="sal-num" style="min-width: 7mm;">${escapeHtml(formatAmount(sal?.includedOvertimeHours))}</span>時間</span></div></td>
+    </tr>
+    <tr class="dotted-top-row">
+      <td class="sal-col-a"><div class="sal-row-flex"><span>月収</span><span><span class="sal-num">${escapeHtml(formatAmount(sal?.monthly))}</span>万円</span></div></td>
+      <td class="sal-col-b"><div class="sal-row-flex"><span>${escapeHtml(other0?.name ? `${other0.name}　手当` : "　　　手当")}</span><span><span class="sal-num">${escapeHtml(formatAmount(other0?.amount))}</span>万円</span></div></td>
+      <td class="sal-col-c"></td>
+    </tr>
+    <tr class="dotted-top-row">
+      <td class="sal-col-a"><div class="sal-row-flex"><span>年間賞与</span><span><span class="sal-num">${escapeHtml(formatAmount(sal?.annualBonus))}</span>万円</span></div></td>
+      <td class="sal-col-b"><div class="sal-row-flex"><span>${escapeHtml(other1?.name ? `${other1.name}　手当` : "　　　手当")}</span><span><span class="sal-num">${escapeHtml(formatAmount(other1?.amount))}</span>万円</span></div></td>
+      <td class="sal-col-c"></td>
+    </tr>
+    <tr class="dotted-top-row">
+      <td class="sal-col-a"><div class="sal-row-flex"><span>年収</span><span><span class="sal-num">${escapeHtml(formatAmount(sal?.annualTotal))}</span>万円</span></div></td>
+      <td class="sal-col-b"><div class="sal-row-flex"><span>${escapeHtml(other2?.name ? `${other2.name}　手当` : "　　　手当")}</span><span><span class="sal-num">${escapeHtml(formatAmount(other2?.amount))}</span>万円</span></div></td>
+      <td class="sal-col-c"></td>
+    </tr>
+  </table>`
+    : "";
+
+  // Block 5: Certifications
   const certRowsHtml = Array.from({ length: certRowCount }, (_, idx) => {
     const cert = resume.certifications[idx];
     const rowClass = idx === 0 ? "first-data-row" : "dotted-top-row";
@@ -549,9 +601,82 @@ export function renderResumeHtml({ profile, version, photo }: ResumeRenderOption
     .remarks-body p:last-child {
       margin-bottom: 0;
     }
+
+    /* Adaptive compact density for candidates with extensive work/education history */
+    body.density-compact .top-wrap,
+    body.density-compact .block-gap {
+      margin-bottom: 2.2mm;
+    }
+
+    body.density-compact .basic-table td,
+    body.density-compact .loc-table td,
+    body.density-compact .p-year,
+    body.density-compact .p-month,
+    body.density-compact .p-tilde,
+    body.density-compact .p-current,
+    body.density-compact .hist-detail,
+    body.density-compact .sal-table td,
+    body.density-compact .cert-year,
+    body.density-compact .cert-month,
+    body.density-compact .cert-name {
+      padding-top: 0.9mm;
+      padding-bottom: 0.9mm;
+    }
+
+    body.density-compact .gray-hdr {
+      padding-top: 0.95mm;
+      padding-bottom: 0.95mm;
+    }
+
+    body.density-compact .remarks-body {
+      min-height: 13mm;
+      padding-top: 1.5mm;
+      padding-bottom: 1.5mm;
+    }
+
+    body.density-ultra-compact {
+      font-size: 7.8pt;
+      line-height: 1.25;
+    }
+
+    body.density-ultra-compact .doc-title {
+      font-size: 13pt;
+      margin-bottom: 1mm;
+    }
+
+    body.density-ultra-compact .top-wrap,
+    body.density-ultra-compact .block-gap {
+      margin-bottom: 1.5mm;
+    }
+
+    body.density-ultra-compact .basic-table td,
+    body.density-ultra-compact .loc-table td,
+    body.density-ultra-compact .p-year,
+    body.density-ultra-compact .p-month,
+    body.density-ultra-compact .p-tilde,
+    body.density-ultra-compact .p-current,
+    body.density-ultra-compact .hist-detail,
+    body.density-ultra-compact .sal-table td,
+    body.density-ultra-compact .cert-year,
+    body.density-ultra-compact .cert-month,
+    body.density-ultra-compact .cert-name {
+      padding-top: 0.65mm;
+      padding-bottom: 0.65mm;
+    }
+
+    body.density-ultra-compact .gray-hdr {
+      padding-top: 0.75mm;
+      padding-bottom: 0.75mm;
+    }
+
+    body.density-ultra-compact .remarks-body {
+      min-height: 10mm;
+      padding-top: 1.2mm;
+      padding-bottom: 1.2mm;
+    }
   </style>
 </head>
-<body>
+<body class="${densityClass}">
   <h1 class="doc-title">履歴書</h1>
 
   <!-- Block 1: Basic Info + Photo -->
@@ -646,41 +771,7 @@ export function renderResumeHtml({ profile, version, photo }: ResumeRenderOption
     ${workBlankRowsHtml}
   </table>
 
-  <!-- Block 4: Salary -->
-  <table class="block-table sal-table block-gap">
-    <colgroup>
-      <col style="width: 5.2%;" />
-      <col style="width: 35.8%;" />
-      <col style="width: 35.8%;" />
-      <col style="width: 23.2%;" />
-    </colgroup>
-    <tr>
-      <th rowspan="5" class="v-label">年<br><br>収</th>
-      <th class="gray-hdr">現職（退職時）の給与</th>
-      <th class="gray-hdr">月収のうちの各種手当</th>
-      <th class="gray-hdr">条件備考欄</th>
-    </tr>
-    <tr>
-      <td class="sal-col-a sal-note">※各種手当てを含む（税込）</td>
-      <td class="sal-col-b"><div class="sal-row-flex"><span>残業　手当</span><span><span class="sal-num">${escapeHtml(formatAmount(sal?.overtimeAllowance))}</span>万円</span></div></td>
-      <td class="sal-col-c"><div class="sal-row-flex"><span>見込み残業</span><span><span class="sal-num" style="min-width: 7mm;">${escapeHtml(formatAmount(sal?.includedOvertimeHours))}</span>時間</span></div></td>
-    </tr>
-    <tr class="dotted-top-row">
-      <td class="sal-col-a"><div class="sal-row-flex"><span>月収</span><span><span class="sal-num">${escapeHtml(formatAmount(sal?.monthly))}</span>万円</span></div></td>
-      <td class="sal-col-b"><div class="sal-row-flex"><span>${escapeHtml(other0?.name ? `${other0.name}　手当` : "　　　手当")}</span><span><span class="sal-num">${escapeHtml(formatAmount(other0?.amount))}</span>万円</span></div></td>
-      <td class="sal-col-c"></td>
-    </tr>
-    <tr class="dotted-top-row">
-      <td class="sal-col-a"><div class="sal-row-flex"><span>年間賞与</span><span><span class="sal-num">${escapeHtml(formatAmount(sal?.annualBonus))}</span>万円</span></div></td>
-      <td class="sal-col-b"><div class="sal-row-flex"><span>${escapeHtml(other1?.name ? `${other1.name}　手当` : "　　　手当")}</span><span><span class="sal-num">${escapeHtml(formatAmount(other1?.amount))}</span>万円</span></div></td>
-      <td class="sal-col-c"></td>
-    </tr>
-    <tr class="dotted-top-row">
-      <td class="sal-col-a"><div class="sal-row-flex"><span>年収</span><span><span class="sal-num">${escapeHtml(formatAmount(sal?.annualTotal))}</span>万円</span></div></td>
-      <td class="sal-col-b"><div class="sal-row-flex"><span>${escapeHtml(other2?.name ? `${other2.name}　手当` : "　　　手当")}</span><span><span class="sal-num">${escapeHtml(formatAmount(other2?.amount))}</span>万円</span></div></td>
-      <td class="sal-col-c"></td>
-    </tr>
-  </table>
+  ${salaryBlockHtml}
 
   <!-- Block 5: Certifications -->
   <table class="block-table cert-table block-gap">

@@ -28,7 +28,12 @@ import {
 } from "./schema.js";
 import { splitParagraphs } from "./html-utils.js";
 
-const FONT_FAMILY = "Hiragino Sans";
+const DOCX_FONTS = {
+  ascii: "Arial",
+  hAnsi: "Arial",
+  eastAsia: "Yu Gothic",
+  cs: "Arial",
+} as const;
 const PAGE_WIDTH_DXA = 11906;
 const PAGE_HEIGHT_DXA = 16838;
 const MARGIN_TB_DXA = 1020; // 18.0mm
@@ -59,14 +64,14 @@ const SKILL_YEARS_W = 1890;
 const SKILL_LEVEL_W = 5151;
 
 // Detail 5-col widths (sum = 9921)
-const COL_PERIOD_W = 1251;
-const COL_MAIN_W = 4430;
-const COL_SCOPE_W = 1120;
-const COL_TECH_W = 1560;
-const COL_ROLE_W = 1560;
+const COL_PERIOD_W = 1210;
+const COL_MAIN_W = 4395;
+const COL_SCOPE_W = 1428;
+const COL_TECH_W = 1558;
+const COL_ROLE_W = 1330;
 
-const SKILL_CELL_MARGINS = { top: 40, bottom: 40, left: 100, right: 100 };
-const DETAIL_CELL_MARGINS = { top: 70, bottom: 70, left: 85, right: 85 };
+const SKILL_CELL_MARGINS = { top: 38, bottom: 38, left: 100, right: 100 };
+const DETAIL_CELL_MARGINS = { top: 50, bottom: 50, left: 70, right: 70 };
 
 function run(
   text: string,
@@ -74,7 +79,8 @@ function run(
 ): TextRun {
   return new TextRun({
     text,
-    font: FONT_FAMILY,
+    font: DOCX_FONTS,
+    snapToGrid: false,
     bold: options?.bold ?? false,
     underline: options?.underline ? { type: UnderlineType.SINGLE } : undefined,
     size: options?.size ?? 18, // 9pt
@@ -88,7 +94,8 @@ function linkRun(text: string, url: string, size = 18): ExternalHyperlink {
     children: [
       new TextRun({
         text,
-        font: FONT_FAMILY,
+        font: DOCX_FONTS,
+        snapToGrid: false,
         size,
         color: LINK_HEX,
         underline: { type: UnderlineType.SINGLE },
@@ -100,7 +107,7 @@ function linkRun(text: string, url: string, size = 18): ExternalHyperlink {
 function sectionHeading(title: string): Paragraph {
   return new Paragraph({
     keepNext: true,
-    spacing: { before: 180, after: 80 },
+    spacing: { before: 140, after: 55 },
     children: [run(title, { bold: true, size: 21 })], // 10.5pt
   });
 }
@@ -110,7 +117,7 @@ function plainLineParagraphs(items: readonly string[]): Paragraph[] {
     (item) =>
       new Paragraph({
         alignment: AlignmentType.LEFT,
-        spacing: { after: 20, line: 270 },
+        spacing: { after: 15, line: 250 },
         children: [run(item, { size: 18 })],
       }),
   );
@@ -176,8 +183,8 @@ function fiveColDataRow(options: {
     (line) =>
       new Paragraph({
         alignment: AlignmentType.LEFT,
-        spacing: { after: 15, line: 260 },
-        children: [run(line, { size: 18 })],
+        spacing: { after: 15, line: 250 },
+        children: [run(line, { size: 17 })],
       }),
   );
 
@@ -218,12 +225,12 @@ function buildMainDetailParagraphs(options: {
 }): Paragraph[] {
   const paragraphs: Paragraph[] = [
     new Paragraph({
-      spacing: { after: 55, line: 270 },
+      spacing: { after: 40, line: 250 },
       alignment: AlignmentType.LEFT,
       children: [run(options.title, { bold: true, underline: true, size: 18 })],
     }),
     new Paragraph({
-      spacing: { after: 75, line: 275 },
+      spacing: { after: 55, line: 255 },
       alignment: AlignmentType.LEFT,
       children: [run(options.overview, { size: 18 })],
     }),
@@ -232,12 +239,12 @@ function buildMainDetailParagraphs(options: {
   for (const topic of options.topics) {
     paragraphs.push(
       new Paragraph({
-        spacing: { before: 45, after: 20, line: 270 },
+        spacing: { before: 35, after: 15, line: 250 },
         alignment: AlignmentType.LEFT,
         children: [run(`■${topic.heading}`, { bold: true, size: 18 })],
       }),
       new Paragraph({
-        spacing: { after: 55, line: 275 },
+        spacing: { after: 40, line: 255 },
         alignment: AlignmentType.LEFT,
         children: [run(topic.body, { size: 18 })],
       }),
@@ -248,7 +255,7 @@ function buildMainDetailParagraphs(options: {
     for (const link of options.links) {
       paragraphs.push(
         new Paragraph({
-          spacing: { before: 35, after: 15 },
+          spacing: { before: 25, after: 10 },
           alignment: AlignmentType.LEFT,
           children: [run(`${link.label}：`, { size: 17 }), linkRun(link.url, link.url, 17)],
         }),
@@ -348,7 +355,7 @@ export interface CvDocxOptions {
   readonly version: string;
 }
 
-export async function renderCvDocx({ profile, version }: CvDocxOptions): Promise<Buffer> {
+export function buildCvDocxDocument({ profile, version }: CvDocxOptions): Document {
   const { meta, personal, cv } = profile;
   const isCareerChange = meta.mode === "career-change";
   const updatedFormatted = formatJapaneseDate(meta.updatedDate);
@@ -558,7 +565,7 @@ export async function renderCvDocx({ profile, version }: CvDocxOptions): Promise
     for (const item of cv.strengths) {
       children.push(
         new Paragraph({
-          spacing: { after: 35, line: 280 },
+          spacing: { after: 25, line: 255 },
           alignment: AlignmentType.LEFT,
           children: [run(`・${item}`, { size: 18 })],
         }),
@@ -572,14 +579,14 @@ export async function renderCvDocx({ profile, version }: CvDocxOptions): Promise
     children.push(
       new Paragraph({
         keepNext: true,
-        spacing: { before: 70, after: 35 },
+        spacing: { before: 55, after: 25 },
         children: [run(item.title, { bold: true, underline: true, size: 18 })],
       }),
     );
     for (const para of splitParagraphs(item.body)) {
       children.push(
         new Paragraph({
-          spacing: { after: 65, line: 280 },
+          spacing: { after: 50, line: 255 },
           alignment: AlignmentType.LEFT,
           children: [run(para, { size: 18 })],
         }),
@@ -593,7 +600,7 @@ export async function renderCvDocx({ profile, version }: CvDocxOptions): Promise
     for (const out of cv.outputs) {
       children.push(
         new Paragraph({
-          spacing: { after: 40, line: 280 },
+          spacing: { after: 30, line: 255 },
           alignment: AlignmentType.LEFT,
           children: [linkRun(out.title, out.url, 18)],
         }),
@@ -604,12 +611,12 @@ export async function renderCvDocx({ profile, version }: CvDocxOptions): Promise
   children.push(
     new Paragraph({
       alignment: AlignmentType.RIGHT,
-      spacing: { before: 140 },
+      spacing: { before: 90 },
       children: [run("以上", { size: 18 })],
     }),
   );
 
-  const doc = new Document({
+  return new Document({
     title: docTitle,
     creator: personal.fullName,
     sections: [
@@ -629,6 +636,8 @@ export async function renderCvDocx({ profile, version }: CvDocxOptions): Promise
       },
     ],
   });
+}
 
-  return Packer.toBuffer(doc);
+export async function renderCvDocx(options: CvDocxOptions): Promise<Buffer> {
+  return Packer.toBuffer(buildCvDocxDocument(options));
 }
